@@ -1,0 +1,144 @@
+.directory-chip {
+  position: relative;
+  isolation: isolate;
+}
+.directory-chip.active,
+.directory-chip[aria-pressed='true'] {
+  background: transparent;
+  border-color: transparent;
+}
+.chip-fill {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--accent);
+  z-index: -1;
+  pointer-events: none;
+}
+.bookmark-mark {
+  display: inline-flex;
+}
+.activation-pulse {
+  position: fixed;
+  inset: auto;
+  z-index: 2147483647;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: -16px 0 0 -16px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  pointer-events: none;
+}
+.activation-pulse::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.route-stage {
+  position: relative;
+  isolation: isolate;
+  overflow-x: clip;
+}
+/* A filter on the link would confine its absolute ::after to the title while pressed. */
+:where(button, a[href]:not(.stretched), summary, input, textarea, select):active {
+  filter: brightness(0.92);
+}
+.route-glass {
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100%, 100dvh);
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: color-mix(in srgb, var(--canvas) 22%, transparent);
+  -webkit-backdrop-filter: blur(5px) saturate(120%);
+  backdrop-filter: blur(5px) saturate(120%);
+}
+.site-page {
+  position: relative;
+  z-index: 2;
+  background: var(--canvas);
+  min-height: 100dvh;
+  /* Extend the canvas to the circular edge while the page is scaled down. */
+  box-shadow: 0 0 0 15vmax var(--canvas);
+}
+.site-rim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  visibility: hidden;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .edition .hero-dot::after {
+    transition:
+      width 0.18s ease,
+      background-color 0.18s ease;
+  }
+  :where(
+    button:not(:disabled):not(.sidebar-scrim),
+    a[href]:not(.stretched),
+    summary
+  ):active {
+    scale: 0.975;
+  }
+  .card-bookmark:active .bookmark-mark {
+    scale: 0.9;
+  }
+  .bookmark-mark {
+    transition: scale 0.12s ease-out;
+  }
+  dialog.modal[open] {
+    animation: modal-enter 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  dialog.modal[open]::backdrop {
+    animation: backdrop-enter 0.14s ease-out both;
+  }
+  .toast {
+    animation: toast-enter 0.16s ease-out both;
+  }
+  @keyframes page-enter {
+    from {
+      opacity: 0.82;
+      translate: 0 5px;
+    }
+    to {
+      opacity: 1;
+      translate: none;
+    }
+  }
+  @keyframes modal-enter {
+    from {
+      opacity: 0.35;
+      transform: translateY(6px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes backdrop-enter {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes toast-enter {
+    from {
+      opacity: 0.3;
+      translate: 0 5px;
+    }
+    to {
+      opacity: 1;
+      translate: none;
+    }
+  }
+}

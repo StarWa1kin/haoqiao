@@ -1,0 +1,422 @@
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: clamp(190px, 19vw, 260px);
+  padding: clamp(24px, 3vw, 44px);
+  overflow: hidden;
+  border-radius: 17px;
+  color: #fff;
+  background: #151b50 url('../public/images/atlas.webp') center / cover
+    no-repeat;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(90deg, #11163a45, transparent 72%);
+  pointer-events: none;
+}
+.hero-content {
+  position: relative;
+  width: min(58%, 600px);
+}
+.hero-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-bottom: 9px;
+  color: #e7e4ff;
+  font-size: 0.79rem;
+  font-weight: 620;
+  letter-spacing: 0.07em;
+}
+.hero h2,
+.hero h1 {
+  max-width: 720px;
+  color: #fff;
+  font-size: clamp(1.55rem, 2.55vw, 2.55rem);
+  line-height: 1.23;
+  font-weight: 710;
+  letter-spacing: -0.045em;
+}
+.hero p {
+  width: fit-content;
+  max-width: min(550px, 82%);
+  margin-top: 9px;
+  color: #e1e1f5;
+  font-size: 0.93rem;
+  line-height: 1.6;
+}
+.hero-action,
+.hero .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  gap: 6px;
+  width: fit-content;
+  min-height: 35px;
+  margin-top: 17px;
+  padding: 6px 13px;
+  border: 1px solid #ffffff58;
+  border-radius: 8px;
+  background: #ffffff15;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 640;
+}
+.hero-dots {
+  position: absolute;
+  bottom: 18px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.hero-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: #ffffff75;
+}
+.hero-dot.active,
+.hero-dot[aria-current='true'] {
+  width: 20px;
+  background: white;
+}
+.edition {
+  container-type: inline-size;
+}
+.edition .hero-content {
+  position: relative;
+  z-index: 2;
+}
+.edition::before {
+  z-index: -1;
+  background: linear-gradient(95deg, #151637a6, #6064c000);
+}
+.edition[data-edition='1']::before {
+  background: linear-gradient(100deg, #071f36e8, #087ea577);
+}
+.edition[data-edition='2']::before {
+  background: linear-gradient(100deg, #0c3030e8, #17876c88);
+}
+.edition-art {
+  position: absolute;
+  width: clamp(145px, 20cqw, 210px);
+  top: 50%;
+  right: 12%;
+  margin-top: -66px;
+  pointer-events: none;
+}
+.edition-illustration {
+  height: 135px;
+  position: relative;
+}
+.edition-glass {
+  position: absolute;
+  inset: 9% 5% 7%;
+  overflow: hidden;
+  border: 1px solid #ffffff95;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 1px #ffffff7a,
+    0 12px 26px #14123542;
+  transform: perspective(700px) rotateY(-17deg) rotateX(6deg) rotateZ(-8deg);
+}
+.edition-glass.rear {
+  background: #c0c3ff47;
+  transform: translate(14%, -12%) rotate(6deg);
+}
+.edition-glass.front {
+  background: linear-gradient(145deg, #ffffffec, #e0dfffdf);
+}
+.glass-toolbar {
+  height: 27%;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding-left: 10%;
+  border-bottom: 1px solid #302d6420;
+}
+.glass-toolbar i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #78759fab;
+}
+.glass-swatches,
+.glass-code,
+.glass-board {
+  display: flex;
+  height: 53%;
+  margin: 6% 9%;
+  align-items: stretch;
+}
+.glass-swatches i {
+  flex: 1;
+  background: #30276d;
+}
+.glass-swatches i:first-child {
+  border-radius: 5px 0 0 5px;
+}
+.glass-swatches i:nth-child(2) {
+  background: #7162e2;
+}
+.glass-swatches i:nth-child(3) {
+  background: #ad9af8;
+}
+.glass-swatches i:last-child {
+  background: #e5beff;
+  border-radius: 0 5px 5px 0;
+}
+.glass-tool {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  width: 45px;
+  height: 45px;
+  bottom: -6%;
+  right: -3%;
+  background: #5c54cc;
+  color: white;
+  border: 1px solid #ffffffa8;
+  border-radius: 13px;
+  transform: rotate(9deg);
+  box-shadow: 0 5px 15px #1016354d;
+}
+.glass-code {
+  align-items: center;
+  gap: 12%;
+  color: #157ca5;
+}
+.glass-code div {
+  width: 55%;
+  display: grid;
+  gap: 6px;
+}
+.glass-code i {
+  height: 5px;
+  border-radius: 3px;
+  background: #3b88ae;
+}
+.glass-code i:nth-child(2) {
+  width: 65%;
+  background: #69bacc;
+}
+.glass-code i:last-child {
+  width: 80%;
+}
+.glass-board {
+  gap: 6%;
+}
+.glass-board div {
+  flex: 1;
+  border-radius: 4px;
+  background: linear-gradient(
+    #35918b 23%,
+    transparent 23% 36%,
+    #a9d9c9 36% 62%,
+    transparent 62% 72%,
+    #cee4ce 72%
+  );
+}
+.glass-board div:nth-child(2) {
+  height: 72%;
+}
+.glass-board div:last-child {
+  height: 50%;
+}
+.edition[data-edition='1'] .glass-tool {
+  background: #16638c;
+}
+.edition[data-edition='2'] .glass-tool {
+  background: #146959;
+}
+html[data-mode='dark'] .edition-glass.front {
+  background: linear-gradient(145deg, #1f244a, #30385a);
+  border-color: #9cecff9e;
+}
+html[data-mode='dark'] .glass-toolbar {
+  border-color: #94dbff38;
+}
+html[data-mode='dark'] .glass-code {
+  color: #7be9ff;
+}
+.edition .hero-dots {
+  z-index: 3;
+  gap: 0;
+}
+.edition .hero-dot,
+.edition .hero-dot.active {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 28px;
+  border-radius: 6px;
+  background: transparent;
+}
+.edition .hero-dot::after {
+  content: '';
+  position: static;
+  width: 6px;
+  height: 5px;
+  border-radius: 5px;
+  background: #ffffff85;
+}
+.edition .hero-dot.active::after {
+  width: 19px;
+  background: white;
+}
+@container (max-width: 760px) {
+  .edition .hero-content {
+    width: 63%;
+  }
+  .edition-art {
+    right: 5%;
+    width: 22%;
+    margin-top: -46px;
+  }
+  .edition-illustration {
+    height: 92px;
+  }
+  .glass-tool {
+    width: 31px;
+    height: 31px;
+    border-radius: 8px;
+  }
+  .glass-tool svg {
+    width: 17px;
+  }
+  .edition .hero-dot {
+    width: 36px;
+    height: 36px;
+  }
+}
+@container (max-width: 500px) {
+  .edition-art {
+    width: 24%;
+    right: 7%;
+    margin-top: -27px;
+  }
+  .edition-illustration {
+    height: 61px;
+  }
+  .edition-glass {
+    border-radius: 8px;
+  }
+  .glass-toolbar {
+    gap: 2px;
+  }
+  .glass-toolbar i {
+    width: 3px;
+    height: 3px;
+  }
+  .glass-code {
+    gap: 6%;
+  }
+  .glass-code svg {
+    width: 16px;
+  }
+  .glass-code div {
+    gap: 2px;
+  }
+  .glass-code i {
+    height: 3px;
+  }
+  .glass-tool {
+    width: 23px;
+    height: 23px;
+  }
+  .glass-tool svg {
+    width: 13px;
+  }
+  .edition .hero-dots {
+    bottom: 1px;
+    right: 5px;
+  }
+}
+
+.hero.edition {
+  overflow-wrap: anywhere;
+  touch-action: pan-y pinch-zoom;
+  padding-bottom: 48px;
+}
+.edition-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.hero.edition.photo::before {
+  background: linear-gradient(90deg, #10142ec9, transparent);
+}
+.hero.edition.plain::before {
+  background: none;
+}
+.edition-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border: 0;
+  background: transparent;
+}
+.edition-hit:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -5px;
+}
+.edition .hero-dots {
+  max-width: 96%;
+  overflow: auto;
+  background: #10152b55;
+  border-radius: 18px;
+  padding-inline: 5px;
+}
+.edition .hero-dots button {
+  flex: none;
+  color: white;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 28px;
+  height: 30px;
+}
+.edition .hero-dots .hero-dot {
+  width: 22px;
+}
+.edition-art img {
+  width: 100%;
+  height: 135px;
+  object-fit: contain;
+}
+@container (max-width:760px) {
+  .edition-art img {
+    height: 92px;
+  }
+}
+@container (max-width:500px) {
+  .edition-art img {
+    height: 61px;
+  }
+}
+
+html[data-theme='winter'] .hero::before {
+  background:
+    radial-gradient(circle, #fff9 1px, transparent 2px) 0 0 / 73px 59px,
+    radial-gradient(circle, #fff6 1.5px, transparent 2.5px) 23px 31px / 107px 89px,
+    linear-gradient(100deg, #092751ce, #3399cf33);
+}

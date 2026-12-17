@@ -1,0 +1,10 @@
+node_modules
+.next
+operations/.next
+.local
+.env
+work
+*.docx
+*.tsbuildinfo
+.git
+

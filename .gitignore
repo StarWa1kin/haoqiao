@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.local/
+.env
+*.tsbuildinfo
+/output/
+/work/
+/站长平台产品需求文档.docx
