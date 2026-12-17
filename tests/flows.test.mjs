@@ -5,9 +5,27 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { listingDay } from '../shared/listing.mjs'
 
 // DATABASE_URL in this test must point at a disposable database.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'siteindex-test-'))
+const { noticeFeed } = await import('../server/notices.mjs')
+
+test('notice window includes start and excludes end', () => {
+  const rows = [{ id: 'a', enabled: true, start: 100, end: 200 }]
+  assert.equal(noticeFeed(rows, 99).delay, 1)
+  assert.equal(noticeFeed(rows, 99).notices.length, 0)
+  assert.equal(noticeFeed(rows, 100).notices.length, 1)
+  assert.equal(noticeFeed(rows, 199).delay, 1)
+  assert.equal(noticeFeed(rows, 200).notices.length, 0)
+})
+
+test('listing allowance resets at Beijing midnight', () => {
+  const midnight = Date.parse('2026-12-18T00:00:00+08:00')
+  assert.equal(listingDay(midnight - 1) + 1, listingDay(midnight))
+  assert.equal(listingDay(midnight), listingDay(midnight + 86399999))
+})
+
 const { init, get, put, all, tx } = await import('../server/db.mjs')
 const { userRecord } = await import('../server/auth.mjs')
 const { handler } = await import('../server/api.mjs')
@@ -42,6 +60,10 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       if (response.headers.has('set-cookie'))
         session.cookie = response.headers.get('set-cookie').split(';')[0]
       const result = await response.json()
+      if (Array.isArray(expect)) {
+        assert.ok(expect.includes(response.status), cmd + ': ' + response.status)
+        return response.status
+      }
       assert.equal(
         response.status,
         expect,
@@ -65,6 +87,28 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
     ),
   )
   await root('login', { email: 'ops' + suffix + '@example.org', password })
+  await t.test('manage, sanitize and schedule public notices', async () => {
+    const now = Date.now()
+    const draft = {
+      title: '维护通知', enabled: true, start: now + 60000, end: now + 120000,
+      body: '<p onclick="x"><b>维护</b><script>x</script><a href="javascript:x">时间</a><img src=x></p>',
+    }
+    const live = async () => (await guest('notices')).notices
+    await client(operations)('admin/notice-save', draft, 401)
+    await root('admin/notice-save', { ...draft, end: draft.start }, 400)
+    await root('admin/notice-save', { ...draft, body: '<p><br></p>' }, 400)
+    const { id } = await root('admin/notice-save', draft)
+    assert.equal((await root('admin')).notices[0].id, id)
+    assert.deepEqual(await live(), [])
+    await root('admin/notice-save', { ...draft, id, start: now })
+    assert.equal((await live())[0].body, '<p><b>维护</b>时间</p>')
+    await root('admin/notice-toggle', { id, enabled: false })
+    assert.deepEqual(await live(), [])
+    await root('admin/notice-toggle', { id, enabled: true })
+    assert.equal((await live())[0].id, id)
+    await root('admin/notice-delete', { id })
+    assert.deepEqual(await live(), [])
+  })
   const alice = await a('register', {
     email: 'a' + suffix + '@example.org',
     password,
@@ -284,6 +328,26 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       await a('admin/application-review', review, 404)
       id = (await root('admin/application-review', review)).id
       await root('admin/application-review', review, 400)
+      await a('draw', { id: request.id }, 400)
+      const pool = { enabled: true, prizes: [{ name: '测试奖品', points: 10000 }] }
+      await a('admin/lottery', pool, 404)
+      await root('admin/lottery', { ...pool, prizes: [...pool.prizes, { name: '超额', points: 1 }] }, 400)
+      await root('admin/lottery', pool)
+      const ticket = { id: request.id, version: (await a('state')).lottery.version }
+      assert.equal((await guest('state')).lottery.previewEnabled, true)
+      await root('admin/lottery', { ...pool, previewEnabled: 'false' }, 400)
+      await root('admin/lottery', { ...pool, previewEnabled: false })
+      assert.equal((await guest('state')).lottery.previewEnabled, false)
+      assert.equal((await root('admin')).lottery.previewEnabled, false)
+      await guest('draw', ticket, 401)
+      await b('draw', ticket, 400)
+      await a('draw', { ...ticket, id: first.id }, 400)
+      await a('draw', { ...ticket, version: 'old' }, 400)
+      const statuses = await Promise.all([1, 2].map(() => a('draw', ticket, [200, 400])))
+      assert.deepEqual(statuses.sort(), [200, 400])
+      await root('admin/lottery', { enabled: false, prizes: [], previewEnabled: true })
+      assert.equal((await guest('state')).lottery.previewEnabled, true)
+      assert.equal((await a('state')).applications.find(x => x.id === request.id).draw.prize, '测试奖品')
       await a('submit', fields, 400)
       assert.equal((await guest('site?id=' + id)).site.link, fields.url)
       await a('follow', { site: id })
@@ -303,13 +367,40 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       assert.equal((await guest('site?id=' + id)).site.name, '样本站点')
     },
   )
+  await t.test('daily listing limit counts successful applications per account across reviews', async () => {
+    const fields = {
+      url: 'https://quota-' + suffix + '.example.org',
+      name: '限额测试', description: '测试记录', category: '设计创意',
+    }
+    const original = (await root('admin')).config.dailyListingLimit
+    assert.equal(original, 3)
+    for (const dailyListingLimit of [-1, 1.5, 1001, null, true, ''])
+      await root('admin/settings', { dailyListingLimit }, 400)
+    await root('admin/settings', { dailyListingLimit: '2' })
+    assert.equal((await a('state')).config.dailyListingLimit, 2)
+    await a('submit', fields, 429)
+    await root('admin/settings', { dailyListingLimit: 1 })
+    await b('submit', { ...fields, name: '' }, 400)
+    const request = await b('submit', fields)
+    await b('submit', { ...fields, url: fields.url.replace('quota-', 'other-') }, 429)
+    const record = await get('application', request.id)
+    await put('application', request.id, { ...record, added: record.added - 86400000 })
+    const statuses = await Promise.all(['one-', 'two-'].map((prefix) =>
+      b('submit', { ...fields, url: fields.url.replace('quota-', prefix) }, [200, 429]),
+    ))
+    assert.deepEqual(statuses.sort(), [200, 429])
+    await root('admin/settings', { dailyListingLimit: 0 })
+    await guest('submit', fields, 401)
+    assert.match((await b('submit', fields, 429)).error, /暂停/)
+    await root('admin/settings', { dailyListingLimit: original })
+  })
   await t.test('publish site branding and restore the default icon', async () => {
     const original = (await root('admin')).config
-    assert.equal(original.siteName, '遇见')
+    assert.equal(original.siteName, '好巧')
     assert.equal(original.siteEnglishName, 'NICE 2 MEET U')
     assert.equal(original.siteDomain, 'nice2meetu.cc')
-    assert.equal(original.siteSlogan, '遇见每一个好网站')
-    assert.equal(original.siteTitle, '遇见 - 发现值得收藏的好网站')
+    assert.equal(original.siteSlogan, '好巧，正是你要找的网站。')
+    assert.equal(original.siteTitle, '好巧 - 发现值得收藏的实用网站')
     assert.equal(original.siteLogo, '')
     const siteLogo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jKXkAAAAASUVORK5CYII='
     const fields = {

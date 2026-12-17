@@ -1,6 +1,7 @@
 import { resolveTxt } from 'node:dns/promises'
 import { randomBytes } from 'node:crypto'
 import { branding } from '../shared/branding.mjs'
+import { defaultDailyListingLimit, listingDay } from '../shared/listing.mjs'
 import { get, put, tx, all, now, uid } from './db.mjs'
 import { address, Problem } from './net.mjs'
 import { authenticate, login, logout, need, publicUser, userRecord } from './auth.mjs'
@@ -14,11 +15,14 @@ import {
 } from './data.mjs'
 import { record, remote } from './analytics.mjs'
 import { queue } from './monitor.mjs'
+import { noticeFeed } from './notices.mjs'
+import { draw } from './lottery.mjs'
 import { apiHandler, fail, throttle } from './http.mjs'
 
 export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
   if (req.method === 'GET') {
     if (cmd === 'state') return state(user)
+    if (cmd === 'notices') return noticeFeed(await all('notice'))
     if (cmd === 'appearance') {
       const config = await get('config', 'platform')
       return { theme: config.theme, ...branding(config) }
@@ -70,6 +74,7 @@ async function mutate(cmd, b, u, req, res) {
     return publicUser(user)
   }
   need(u)
+  if (cmd === 'draw') return draw(u, b)
   if (cmd === 'logout') return logout(req, res)
   if (cmd === 'mode') {
     if (!['light', 'dark'].includes(b.mode)) fail()
@@ -91,19 +96,29 @@ async function mutate(cmd, b, u, req, res) {
     const name = short(b.name, 80)
     const description = short(b.description, 350)
     if (!name || !description) fail('请填写站点名称和简介')
-    if (!(await get('config', 'platform')).categories.includes(b.category))
+    const { categories, dailyListingLimit = defaultDailyListingLimit } = await get('config', 'platform')
+    if (!categories.includes(b.category))
       fail('请选择已有分类')
+    if (!dailyListingLimit) throw new Problem('平台已暂停收录申请', 429)
+    const applications = await all('application')
+    const added = now()
+    const day = listingDay(added)
+    const used = applications.filter(
+      (a) => a.submitter === u.id && listingDay(a.added) === day,
+    ).length
+    if (used >= dailyListingLimit)
+      throw new Problem(`今日已达每人 ${dailyListingLimit} 次的收录申请上限，请在北京时间次日零点后再试`, 429)
     if ((await all('site')).some((s) =>
       !['private', 'rejected'].includes(s.visibility) &&
       (s.url === origin || s.link === url),
     ))
       fail('该站点已有记录，请勿重复申请')
-    if ((await all('application')).some((a) => a.origin === origin && a.visibility === 'pending'))
+    if (applications.some((a) => a.origin === origin && a.visibility === 'pending'))
       fail('该站点正在审核，请勿重复申请')
     const id = uid()
     await put('application', id, {
       id, url, origin, name, category: b.category, description,
-      submitter: u.id, added: now(), visibility: 'pending',
+      submitter: u.id, added, visibility: 'pending',
     })
     return { id }
   }

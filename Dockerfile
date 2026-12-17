@@ -4,6 +4,7 @@ COPY package*.json ./
 RUN npm ci
 COPY tsconfig.json ./
 COPY server/analytics.mjs server/auth.mjs server/data.mjs server/db.mjs server/http.mjs server/monitor.mjs server/net.mjs server/seeds.mjs server/web.mjs ./server/
+COPY server/lottery.mjs server/notices.mjs ./server/
 COPY shared ./shared
 COPY public/images/atlas.webp ./public/images/atlas.webp
 ENV NEXT_TELEMETRY_DISABLED=1 HOST=0.0.0.0

@@ -1,3 +1,11 @@
+.notice-body {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.notice-body a { color: var(--accent); text-decoration: underline; }
+.notice-body :is(ol, ul) { padding-inline-start: 1.6em; }
+.notice-body :is(p, h3, ol, ul) { margin-block: .6em; }
+.notice-body > :last-child { margin-bottom: 0; }
 :root {
   color-scheme: light;
   --canvas: #f7f8fc;

@@ -1,4 +1,6 @@
 import { branding } from '../shared/branding.mjs'
+import { lottery } from './lottery.mjs'
+import { defaultDailyListingLimit } from '../shared/listing.mjs'
 import { defaultAdSeconds } from '../shared/ads.mjs'
 import { all, get, uid, now, put, siteFields, sql } from './db.mjs'
 import { Problem, address } from './net.mjs'
@@ -88,11 +90,13 @@ export async function state(u) {
   const visibleIds = new Set([...mine, ...mineOwners].map((x) => x.site))
   return {
     user: publicUser(u),
+    lottery: await lottery(),
     config: {
       theme: config.theme,
       ...branding(config),
       ...publicContact(config),
       categories: config.categories,
+      dailyListingLimit: config.dailyListingLimit ?? defaultDailyListingLimit,
       adSeconds: config.adSeconds ?? defaultAdSeconds,
     },
     sites: sites

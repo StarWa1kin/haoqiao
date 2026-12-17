@@ -4,6 +4,7 @@ import {
   Compass,
   Bookmark,
   FolderGit2,
+  Gift,
   Settings2,
   Search,
   Menu,
@@ -55,6 +56,8 @@ import {
 import Featured, { Sponsors } from './featured'
 import { Choice } from '../shared/controls'
 import { RoutePage, SitePage, type PageTransition } from './route-page'
+import NoticePopup from './notices'
+import Lottery from './lottery'
 import Detail from './detail'
 import { defaultMode } from '../shared/themes.mjs'
 import Winter from '../shared/winter'
@@ -66,6 +69,7 @@ export default function Portal({ initial, initialPath }) {
     [cat, C] = useState('全部'),
     [sort, O] = useState('visits')
   const [mobile, M] = useState(false),
+    [noticeDismissed, dismissNotice] = useState(false),
     [modal, MD] = useState<any>(null),
     [toast, T] = useState<any>(null),
     [epoch, R] = useState(0),
@@ -88,6 +92,7 @@ export default function Portal({ initial, initialPath }) {
     dir = ['/', '/directory'].includes(path),
     work = path === '/work',
     owned = path === '/owned',
+    lottery = path === '/lottery',
     settings = path === '/settings',
     siteId = path.startsWith('/sites/') ? decodeURIComponent(path.slice(7)) : ''
   const notify = (text, undo = null) => {
@@ -245,15 +250,20 @@ export default function Portal({ initial, initialPath }) {
   }
   function applyForListing() {
     guard(() => {
+      const limit = data.config.dailyListingLimit
+      if (limit === 0) return notify('平台已暂停收录申请')
       form(
         '申请收录',
         [
-          { key: 'name', label: '站点名称', required: true },
+          {
+            key: 'name', label: '站点名称', required: true,
+            hint: `每人每天最多提交 ${limit} 次，北京时间零点重置。驳回的申请也计入次数。`,
+          },
           { key: 'url', label: '站点网址', placeholder: 'https://example.com', required: true },
           { key: 'category', label: '站点分类', type: 'select', options: data.config.categories },
           { key: 'description', label: '站点简介', type: 'textarea', required: true },
         ],
-        (v) => action('submit', v, '申请已提交，可在「名下站点」查看审核进度'),
+        (v) => action('submit', v, '申请已提交，可在「我的提交」查看审核进度'),
         '提交申请',
       )
     })
@@ -347,13 +357,14 @@ export default function Portal({ initial, initialPath }) {
     close: () => MD(null),
   }
   const Page = siteId ? SitePage : RoutePage
-  const known = dir || work || owned || settings || !!siteId
-  const name = dir
+  const tickets = data.applications.filter(a => a.visibility === 'published' && !a.draw)
+  const known = dir || work || owned || lottery || settings || !!siteId
+  const name = lottery ? '抽盲盒' : dir
     ? '发现广场'
     : work
       ? '我的关注'
       : owned
-        ? '名下站点'
+        ? '我的提交'
         : settings
           ? '外观设置'
           : siteId
@@ -467,7 +478,8 @@ export default function Portal({ initial, initialPath }) {
             <span className="nav-label">导航</span>
             {menu(Compass, '发现广场', '/')}
             {menu(Bookmark, '我的关注', '/work')}
-            {menu(FolderGit2, '名下站点', '/owned')}
+            {menu(FolderGit2, '我的提交', '/owned')}
+            {menu(Gift, '抽盲盒', '/lottery')}
             <span className="nav-label">站点分类</span>
             {data.config.categories.map((c, i) => {
               const Icon = Object.hasOwn(catIcons, c) ? catIcons[c] : Layers
@@ -560,12 +572,12 @@ export default function Portal({ initial, initialPath }) {
                 <div>
                   <h1>{name}</h1>
                   <p>
-                    {dir
+                    {lottery ? '每通过一条收录申请，即可获得一次开盒机会。' : dir
                       ? siteSlogan
                       : work
                         ? '整理关注清单，追踪站点的最新状态。'
                         : owned
-                          ? '验证站点归属，记录上线与回退。'
+                          ? '查看收录进度，管理已验证的站点。'
                           : settings
                             ? '选择工作台和公开目录的显示风格。'
                             : ''}
@@ -581,6 +593,11 @@ export default function Portal({ initial, initialPath }) {
                   </button>
                 )}
               </div>
+              {lottery && <Lottery key={u?.id || 'guest'} data={data} tickets={tickets}
+                login={() => openAuth()} submit={applyForListing} refresh={refresh} run={run}
+                onDraw={(id, draw) => D(prev => ({ ...prev, applications: prev.applications.map(
+                  a => a.id === id ? { ...a, draw } : a,
+                ) }))} />}
               {dir && (
                 <>
                   <div className="home-showcase">
@@ -819,6 +836,11 @@ export default function Portal({ initial, initialPath }) {
               )}
               {owned && u && (
                 <div className="stack">
+                  <section className="panel split">
+                    <div><h2>可开盲盒 {tickets.length} 次</h2>
+                      <small className="muted">每条收录申请审核通过后可抽一次</small></div>
+                    <button className="primary" onClick={() => nav('/lottery')}><Gift/>抽盲盒</button>
+                  </section>
                   {data.applications.length > 0 && (
                     <section className="panel">
                       <div className="split">
@@ -934,6 +956,9 @@ export default function Portal({ initial, initialPath }) {
             </Page>
           </AnimatePresence>
         </div>
+        {dir && !modal && !mobile && !noticeDismissed && (
+          <NoticePopup close={() => dismissNotice(true)} />
+        )}
         {modal && (
           <Modal
             key={modal.kind + String(modal.title)}

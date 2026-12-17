@@ -1,5 +1,6 @@
 import { brandFields, branding } from '../../shared/branding.mjs'
 import { maxAdSeconds } from '../../shared/ads.mjs'
+import { defaultDailyListingLimit, maxDailyListingLimit } from '../../shared/listing.mjs'
 import { themeNames } from '../../shared/themes.mjs'
 import { del, all, get, now, put, siteFields, uid } from '../../server/db.mjs'
 import {
@@ -14,6 +15,8 @@ import {
 import { queue } from '../../server/monitor.mjs'
 import { address, Problem } from '../../server/net.mjs'
 import { fail, throttle } from '../../server/http.mjs'
+import { saveLottery } from '../../server/lottery.mjs'
+import { noticeFields } from '../../server/notices.mjs'
 
 function validateCategories(values, sites) {
   if (!Array.isArray(values) || !values.length || values.length > 40)
@@ -47,6 +50,17 @@ async function publishSite(fields, u) {
 }
 
 export async function adminChange(cmd, b, u) {
+  if (cmd === 'lottery') return saveLottery(b)
+  if (['notice-save', 'notice-delete', 'notice-toggle'].includes(cmd)) {
+    const current = b.id && await get('notice', short(b.id, 80))
+    if (!current && (b.id || cmd !== 'notice-save')) fail('公告不存在')
+    if (cmd === 'notice-delete') return del('notice', current.id)
+    if (cmd === 'notice-toggle')
+      return put('notice', current.id, { ...current, enabled: b.enabled === true })
+    const id = current?.id || uid()
+    await put('notice', id, { id, ...noticeFields(b) })
+    return { id }
+  }
   if (cmd.startsWith('banner-')) return changeBanner(cmd, b, u)
   if (cmd === 'check') {
     const s = await get('site', short(b.site, 100))
@@ -135,6 +149,10 @@ export async function adminChange(cmd, b, u) {
       brand.siteDomain = domain
     }
     const retention = Number(settings.retention)
+    const { dailyListingLimit: limit = defaultDailyListingLimit } = settings
+    const dailyListingLimit = typeof limit === 'string' && /^\d+$/.test(limit) ? Number(limit) : limit
+    if (!Number.isInteger(dailyListingLimit) || dailyListingLimit < 0 || dailyListingLimit > maxDailyListingLimit)
+      fail(`每人每日收录申请次数须为 0 至 ${maxDailyListingLimit} 的整数`)
     const interval = Number(settings.interval)
     const failures = Number(settings.failures)
     if (!Object.keys(themeNames).includes(theme)) fail('请选择有效的平台主题')
@@ -194,6 +212,7 @@ export async function adminChange(cmd, b, u) {
       webmasterWechat: webmasterWechat.trim(),
       webmasterWechatQr,
       retention,
+      dailyListingLimit,
       interval,
       failures,
       categories,

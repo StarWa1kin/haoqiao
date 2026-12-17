@@ -1,4 +1,5 @@
 import { branding } from '../../shared/branding.mjs'
+import { defaultDailyListingLimit } from '../../shared/listing.mjs'
 import { all, get, tx } from '../../server/db.mjs'
 import { compareAds, siteVisits } from '../../server/data.mjs'
 import {
@@ -12,6 +13,7 @@ import {
 import { remote, report } from '../../server/analytics.mjs'
 import { apiHandler, throttle } from '../../server/http.mjs'
 import { Problem } from '../../server/net.mjs'
+import { lottery } from '../../server/lottery.mjs'
 import { adminChange } from './actions.mjs'
 import { metadata, uploadedLogo } from './metadata.mjs'
 
@@ -39,12 +41,14 @@ export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
       ])
       return {
         sites: sites.map(s => ({ ...s, visits: visits.get(s.id) ?? 0 })),
+        lottery: await lottery(),
         applications: (await all('application')).sort((a, b) => b.added - a.added),
         ads: ads.sort(compareAds),
         banners: banners.sort((a,b) => a.rank - b.rank),
+        notices: (await all('notice')).sort((a, b) => b.start - a.start),
         creatives,
         users: users.map((u) => ({ ...publicUser(u), disabled: u.disabled })),
-        config: { ...config, ...branding(config) },
+        config: { dailyListingLimit: defaultDailyListingLimit, ...config, ...branding(config) },
       }
     }
     if (cmd === 'revisions') {

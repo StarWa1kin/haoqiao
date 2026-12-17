@@ -3,6 +3,9 @@ import { brandFields } from '../../shared/branding.mjs'
 import { defaultAdSeconds, maxAdSeconds } from '../../shared/ads.mjs'
 import { ExternalLink, Library, Inbox, Tags, GalleryHorizontal, Activity, Megaphone, ChartColumn, Users, Settings } from 'lucide-react'
 import Banners from './banners'
+import Notices from './notices'
+import { Bell, Gift } from 'lucide-react'
+import Lottery from './lottery'
 import SiteEditor from './site-editor'
 import { Choice } from '../../shared/controls'
 import { SlidersHorizontal, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Trash2, Search, Menu } from 'lucide-react'
@@ -19,10 +22,13 @@ import {
   Status,
 } from '../../shared/ui'
 import { themeNames } from '../../shared/themes.mjs'
+import { maxDailyListingLimit } from '../../shared/listing.mjs'
 const navigation = {
   站点管理: Library,
   收录申请: Inbox,
+  盲盒管理: Gift,
   'Banner 管理': GalleryHorizontal,
+  公告通知: Bell,
   巡检: Activity,
   广告管理: Megaphone,
   统计: ChartColumn,
@@ -66,6 +72,17 @@ const settingFields: Record<string, Field[]> = {
       label: '微信二维码',
       type: 'file',
       hint: '微信号和二维码可单独设置。保存后仅公开已填写的项目。',
+    },
+  ],
+  收录设置: [
+    {
+      key: 'dailyListingLimit',
+      label: '每人每日收录申请次数上限',
+      type: 'number',
+      min: 0,
+      max: maxDailyListingLimit,
+      required: true,
+      hint: '仅登录用户可申请。成功提交即计次，驳回不返还。北京时间每天零点重置，设为 0 暂停申请。',
     },
   ],
   巡检设置: [
@@ -538,7 +555,9 @@ export default function Admin({ ctx }) {
       </nav>
       <div className="admin-pane" key={tab}>
         {tab === '收录申请' && <Applications info={info} ctx={ctx} />}
+        {tab === '盲盒管理' && <Lottery info={info} ctx={ctx} reload={async () => I(await api('admin'))} />}
         {tab === 'Banner 管理' && <Banners info={info} ctx={ctx} history={R} />}
+        {tab === '公告通知' && <Notices info={info} ctx={ctx} />}
         {tab === '站点管理' && (
           <section className="panel">
             <div className="section-head">
