@@ -1,6 +1,6 @@
 import { brandFields, branding } from '../../shared/branding.mjs'
 import { maxAdSeconds } from '../../shared/ads.mjs'
-import { defaultDailyListingLimit, maxDailyListingLimit } from '../../shared/listing.mjs'
+import { defaultContributionLevels, defaultDailyListingLimit, maxDailyListingLimit } from '../../shared/listing.mjs'
 import { themeNames } from '../../shared/themes.mjs'
 import { ratingDefaults } from '../../shared/ratings.mjs'
 import { sql, del, all, get, now, put, siteFields, uid } from '../../server/db.mjs'
@@ -131,6 +131,10 @@ export async function adminChange(cmd, b, u) {
   if (cmd === 'settings') {
     const config = await get('config', 'platform')
     const settings = { ...ratingDefaults, ...config, ...b }
+    const { contributionLevels = defaultContributionLevels } = settings
+    if (!Array.isArray(contributionLevels) || contributionLevels.length !== defaultContributionLevels.length ||
+        contributionLevels.some((n, i) => !Number.isSafeInteger(n) || n <= (contributionLevels[i - 1] ?? 0)))
+      fail('贡献等级门槛必须为逐级递增的正整数')
     const thresholds = {}
     for (const key of Object.keys(ratingDefaults)) {
       const raw = settings[key]
@@ -221,6 +225,7 @@ export async function adminChange(cmd, b, u) {
       webmasterWechatQr,
       retention,
       dailyListingLimit,
+      contributionLevels,
       ...thresholds,
       interval,
       failures,
@@ -230,6 +235,15 @@ export async function adminChange(cmd, b, u) {
       const saved = await get('config', 'platform')
       return { theme: saved.theme, brand: branding(saved) }
     }
+    return
+  }
+  if (cmd === 'user-level') {
+    const { id, level } = b
+    if (level !== null && (!Number.isInteger(level) || level < 0 || level > defaultContributionLevels.length))
+      fail('请选择有效的贡献等级')
+    const target = typeof id === 'string' && await get('user', id)
+    if (!target) fail('用户不存在')
+    await put('user', id, { ...target, contributionLevelOverride: level })
     return
   }
   if (cmd === 'user') {

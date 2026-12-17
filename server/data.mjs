@@ -1,7 +1,7 @@
 import { branding } from '../shared/branding.mjs'
 import { lottery } from './lottery.mjs'
 import { ratingLevel } from '../shared/ratings.mjs'
-import { listingDay, defaultDailyListingLimit } from '../shared/listing.mjs'
+import { listingDay, defaultDailyListingLimit, defaultContributionLevels, contributionLevel, listedSitesByUser } from '../shared/listing.mjs'
 import { defaultAdSeconds } from '../shared/ads.mjs'
 import { all, get, uid, now, put, siteFields, sql } from './db.mjs'
 import { Problem, address } from './net.mjs'
@@ -73,6 +73,30 @@ export async function siteVisits() {
   const views = await sql("SELECT site, COUNT(*) AS visits FROM traffic WHERE kind = 'pv' AND path = '/sites/' || site GROUP BY site")
   return new Map(views.map((row) => [row.site, Number(row.visits)]))
 }
+export async function contributions(user) {
+  const [applications, users, config] = await Promise.all([
+    all('application'), all('user'), get('config', 'platform'),
+  ])
+  const levels = config.contributionLevels ?? defaultContributionLevels
+  const counts = listedSitesByUser(applications)
+  const sorted = users.filter(u => !u.disabled && counts.has(u.id))
+    .map(u => {
+      const count = counts.get(u.id).size
+      const level = u.contributionLevelOverride ?? contributionLevel(count, levels)
+      return { id: u.id, name: u.name, count, level }
+    })
+    .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id))
+  let rank = 0, mine = null
+  const rows = []
+  for (const [i, { id, name, count, level }] of sorted.entries()) {
+    if (count !== sorted[i - 1]?.count) rank = i + 1
+    const self = id === user?.id
+    if (self) mine = { rank, count }
+    if (i < 50) rows.push({ rank, count, name, self, level })
+  }
+  return { rows, mine, levels, myOverride: user?.contributionLevelOverride ?? null }
+}
+
 export async function state(u) {
   const [sites, config, follows, owners, groups, ads, banners, visits, ratings, votes] =
     await Promise.all([
@@ -103,6 +127,7 @@ export async function state(u) {
       ...publicContact(config),
       categories: config.categories,
       dailyListingLimit: config.dailyListingLimit ?? defaultDailyListingLimit,
+      contributionLevels: config.contributionLevels ?? defaultContributionLevels,
       adSeconds: config.adSeconds ?? defaultAdSeconds,
     },
     sites: sites

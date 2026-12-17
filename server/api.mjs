@@ -4,9 +4,9 @@ import { branding } from '../shared/branding.mjs'
 import { defaultDailyListingLimit, listingDay } from '../shared/listing.mjs'
 import { get, put, tx, all, now, uid } from './db.mjs'
 import { address, Problem } from './net.mjs'
-import { authenticate, login, logout, need, publicUser, userRecord } from './auth.mjs'
+import { authenticate, login, logout, need, publicUser, userRecord, validatedNickname } from './auth.mjs'
 import {
-  state, bannerFeed, publicContact,
+  state, bannerFeed, publicContact, contributions,
   siteDetail,
   ownership,
   short,
@@ -22,6 +22,7 @@ import { apiHandler, fail, throttle } from './http.mjs'
 export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
   if (req.method === 'GET') {
     if (cmd === 'state') return state(user)
+    if (cmd === 'contributions') return contributions(user)
     if (cmd === 'notices') return noticeFeed(await all('notice'))
     if (cmd === 'appearance') {
       const config = await get('config', 'platform')
@@ -74,6 +75,19 @@ async function mutate(cmd, b, u, req, res) {
     return publicUser(user)
   }
   need(u)
+  if (cmd === 'suggestion') {
+    const content = typeof b?.content === 'string' ? b.content.trim() : ''
+    if (!content || content.length > 1000) fail('请输入 1 至 1000 字的建议')
+    throttle('suggestion:' + u.id, 5, 60000)
+    const id = uid()
+    await put('suggestion', id, { id, content, submitter: u.id, added: now() })
+    return { id }
+  }
+  if (cmd === 'nickname') {
+    const user = need(await get('user', u.id))
+    await put('user', u.id, { ...user, name: validatedNickname(b.name) })
+    return
+  }
   if (cmd === 'draw') return draw(u, b)
   if (cmd === 'rate') {
     const { site, choice } = b

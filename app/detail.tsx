@@ -130,6 +130,7 @@ export default function Detail({ id, ctx, compact = false }) {
               ? '变更说明（仅已验证站长可见）'
               : '回退原因（仅已验证站长可见）',
           type: 'textarea',
+          placeholder: type === 'release' ? '说明本次发布的主要变化' : '说明回退原因和影响范围',
           required: true,
         },
       ],

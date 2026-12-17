@@ -2,9 +2,10 @@
 import { brandFields } from '../../shared/branding.mjs'
 import { defaultAdSeconds, maxAdSeconds } from '../../shared/ads.mjs'
 import { ExternalLink, Library, Inbox, Tags, GalleryHorizontal, Activity, Megaphone, ChartColumn, Users, Settings } from 'lucide-react'
+import UserManagement from './users'
 import Banners from './banners'
 import Notices from './notices'
-import { Bell, Gift } from 'lucide-react'
+import { Bell, Gift, MessageSquarePlus } from 'lucide-react'
 import Lottery from './lottery'
 import SiteEditor from './site-editor'
 import { Choice } from '../../shared/controls'
@@ -22,7 +23,7 @@ import {
   Status,
 } from '../../shared/ui'
 import { themeNames } from '../../shared/themes.mjs'
-import { maxDailyListingLimit } from '../../shared/listing.mjs'
+import { frameNames, defaultContributionLevels, maxDailyListingLimit } from '../../shared/listing.mjs'
 const navigation = {
   站点管理: Library,
   收录申请: Inbox,
@@ -32,7 +33,8 @@ const navigation = {
   巡检: Activity,
   广告管理: Megaphone,
   统计: ChartColumn,
-  用户: Users,
+  用户管理: Users,
+  意见建议: MessageSquarePlus,
   设置: Settings,
 }
 const adTabs = { 首页广告: 'home', 底部广告: 'detail' }
@@ -95,6 +97,11 @@ const settingFields: Record<string, Field[]> = {
       hint: '仅登录用户可申请。成功提交即计次，驳回不返还。北京时间每天零点重置，设为 0 暂停申请。',
     },
   ],
+  贡献等级: frameNames.map((name, i) => ({
+    key: 'level' + i, label: `Lv.${i + 1} · ${name}边框（累计收录数）`,
+    type: 'number', min: 1, required: true,
+    hint: i === 0 ? '按审核通过的网站去重累计。门槛须逐级递增，保存后已有用户也会按新规则定级。' : undefined,
+  })),
   巡检设置: [
     {
       key: 'interval',
@@ -537,7 +544,7 @@ export default function Admin({ ctx }) {
           <div key={name}>
             {name === '站点管理' && <div className="nav-label">内容管理</div>}
             {name === '巡检' && <div className="nav-label">运营管理</div>}
-            {name === '用户' && <div className="nav-label">系统管理</div>}
+            {name === '用户管理' && <div className="nav-label">系统管理</div>}
             {submenus[name] ? (
               <div className="nav-group">
                 <button
@@ -832,65 +839,21 @@ export default function Admin({ ctx }) {
             ))}
           </section>
         )}
-        {tab === '用户' && (
-          <section className="panel">
-            <h2>用户</h2>
-            {info.users.map((v) => (
-              <div className="list-row" key={v.id}>
-                <div>
-                  <strong>{v.name}</strong>
-                  <small className="block muted">
-                    {v.email} · {v.role} · {v.disabled ? '已停用' : '正常'}
-                  </small>
-                </div>
-                <div className="row">
-                  {v.role === 'admin' &&
-                    ctx.user.rawIP &&
-                    v.id !== ctx.user.id && (
-                      <button
-                        className="btn"
-                        onClick={() =>
-                          run(() =>
-                            action(
-                              'admin/user',
-                              { ...v, rawIP: !v.rawIP },
-                              '明细权限已更新',
-                            ),
-                          )
-                        }
-                      >
-                        {v.rawIP ? '收回 IP 权限' : '授予 IP 权限'}
-                      </button>
-                    )}
-                  <button
-                    className="btn"
-                    disabled={v.id === ctx.user.id}
-                    onClick={() =>
-                      run(() =>
-                        action(
-                          'admin/user',
-                          { ...v, disabled: !v.disabled },
-                          '账号状态已更新',
-                        ),
-                      )
-                    }
-                  >
-                    {v.disabled ? '启用' : '停用'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </section>
+        {tab === '意见建议' && <Suggestions />}
+        {tab === '用户管理' && (
+          <UserManagement levels={c.contributionLevels ?? defaultContributionLevels} users={info.users} applications={info.applications} ctx={ctx} />
         )}
         {settingFields[tab] && (
           <section className="panel settings-panel">
             <h2>{tab}</h2>
             <Form
-              fields={settingFields[tab].map((field) => ({
+              fields={settingFields[tab].map((field, i) => ({
                 ...field,
-                initial: c[field.key],
+                initial: tab === '贡献等级' ? (c.contributionLevels ?? defaultContributionLevels)[i] : c[field.key],
               }))}
-              save={(v) => action('admin/settings', v, tab + '已保存')}
+              save={(v) => action('admin/settings', tab === '贡献等级'
+                ? { contributionLevels: settingFields[tab].map(f => Number(v[f.key])) }
+                : v, tab + '已保存')}
             />
           </section>
         )}
@@ -1093,6 +1056,57 @@ function Reports({ info }) {
         </>
       )}
     </div>
+  )
+}
+
+function Suggestions() {
+  const [rows, setRows] = useState<Array<{
+    id: string, submitter: string, name?: string, email?: string, added: number, content: string
+  }> | null>(null)
+  const [error, setError] = useState('')
+  const [revision, reload] = useState(0)
+  useEffect(() => {
+    let active = true
+    setError('')
+    setRows(null)
+    api('suggestions')
+      .then(data => { if (active) setRows(data) })
+      .catch(e => { if (active) setError(e.message) })
+    return () => { active = false }
+  }, [revision])
+
+  return (
+    <section className="panel suggestions">
+      <div className="section-head">
+        <h2>
+          <MessageSquarePlus size={21} aria-hidden />意见建议
+          {rows && <span>{rows.length}</span>}
+        </h2>
+        <button className="btn" onClick={() => reload(n => n + 1)} disabled={!rows && !error}>
+          <RefreshCw size={16} />刷新
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {!error && !rows && <p role="status">正在加载建议…</p>}
+      {rows?.length === 0 && <div className="application-empty muted"><Inbox size={30} />暂无意见建议</div>}
+      {!!rows?.length && (
+        <div className="suggestion-grid site-labels" aria-hidden="true">
+          <span>提交人</span><span>建议内容</span><span>提交时间</span>
+        </div>
+      )}
+      {rows?.map(s => (
+        <article className="suggestion-grid suggestion-row" key={s.id}>
+          <div className="account-identity">
+            <span className="account-avatar" aria-hidden>{Array.from(s.name || '?')[0].toUpperCase()}</span>
+            <div><strong>{s.name || s.submitter}</strong><small>{s.email}</small></div>
+          </div>
+          <div className="suggestion-content">{s.content}</div>
+          <time dateTime={new Date(s.added).toISOString()}>
+            {new Date(s.added).toLocaleString('zh-CN', { hour12: false })}
+          </time>
+        </article>
+      ))}
+    </section>
   )
 }
 

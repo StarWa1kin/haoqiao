@@ -30,6 +30,14 @@ export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
   }
   admin(user)
   if (req.method === 'GET') {
+    if (cmd === 'suggestions') {
+      const suggestions = await all('suggestion')
+      const users = new Map((await all('user')).map(u => [u.id, u]))
+      return suggestions.sort((a, b) => b.added - a.added).map(s => {
+        const author = users.get(s.submitter)
+        return { ...s, name: author?.name, email: author?.email }
+      })
+    }
     if (cmd === 'admin') {
       const [sites, ads, creatives, users, config, banners, visits] = await Promise.all([
         all('site'),

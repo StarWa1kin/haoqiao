@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { listingDay } from '../shared/listing.mjs'
+import { listingDay, contributionLevel, listedSitesByUser } from '../shared/listing.mjs'
 
 // DATABASE_URL in this test must point at a disposable database.
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), 'siteindex-test-'))
@@ -18,6 +18,18 @@ test('notice window includes start and excludes end', () => {
   assert.equal(noticeFeed(rows, 100).notices.length, 1)
   assert.equal(noticeFeed(rows, 199).delay, 1)
   assert.equal(noticeFeed(rows, 200).notices.length, 0)
+})
+
+test('contribution frames count distinct approved sites at inclusive thresholds', () => {
+  const accepted = { site: 'site1', submitter: 'one', visibility: 'published' }
+  const byUser = listedSitesByUser([
+    accepted, { ...accepted, draw: {} }, { ...accepted, site: 'site2', visibility: 'pending' },
+    { ...accepted, site: 'site3', visibility: 'rejected' }, { ...accepted, submitter: 'two' },
+  ])
+  assert.equal(byUser.get('one').size, 1)
+  assert.equal(byUser.get('two').size, 1)
+  assert.deepEqual([9,10,30,50,100,200,201].map(n => contributionLevel(n)), [0,1,2,3,4,5,5])
+  assert.equal(contributionLevel(1, [1,2,3,4,5]), 1)
 })
 
 test('listing allowance resets at Beijing midnight', () => {
@@ -109,6 +121,8 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
     await root('admin/notice-delete', { id })
     assert.deepEqual(await live(), [])
   })
+  const ten = '一二三四五六七八九👩‍💻'
+  await a('register', { email: 'a' + suffix + '@example.org', password, name: ten + '十' }, 400)
   const alice = await a('register', {
     email: 'a' + suffix + '@example.org',
     password,
@@ -118,6 +132,31 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
     email: 'b' + suffix + '@example.org',
     password,
     name: '乙',
+  })
+  await t.test('suggestions require login and are only listed for administrators', async () => {
+    const content = '希望增加快捷搜索'
+    await guest('suggestion', { content }, 401)
+    await a('suggestion', { content: '   ' }, 400)
+    await a('suggestion', { content: '长'.repeat(1001) }, 400)
+    const { id } = await a('suggestion', { content: ' ' + content + ' ', submitter: 'fake' })
+    await a('suggestions', undefined, 404)
+    await client(operations)('suggestions', undefined, 401)
+    const row = (await root('suggestions')).find(s => s.id === id)
+    assert.equal(row.content, content)
+    assert.equal(row.submitter, alice.id)
+    assert.equal(row.email, alice.email)
+    assert.equal(row.name, '甲')
+    assert.ok(row.added > 0)
+    assert.ok(!JSON.stringify(await b('state')).includes(content))
+  })
+  await t.test('nickname changes are limited to the current user and ten characters', async () => {
+    await guest('nickname', { name: '甲' }, 401)
+    await a('nickname', { name: ' ' + ten + ' ', role: 'admin', id: (await b('state')).user.id })
+    for (const name of ['  ', ten + '十', 123]) await a('nickname', { name }, 400)
+    const { user } = await a('state')
+    assert.equal(user.name, ten)
+    assert.equal(user.role, 'user')
+    assert.equal((await b('state')).user.name, '乙')
   })
   await t.test('daily site ratings and adjustable thresholds', async () => {
     const [first, second] = (await guest('state')).sites
@@ -134,8 +173,10 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
     await a('rate', { site, choice: 'flop' }, 400)
     await a('rate', { site: second.id, choice: 'flop' })
     assert.deepEqual(await read(a), { level: '夯爆了', hype: 1, flop: 0, choice: 'hype' })
-    assert.equal((await read(guest)).choice, undefined)
+    assert.deepEqual(await read(guest), { level: '夯爆了', hype: 1, flop: 0 })
     await b('rate', { site, choice: 'flop' })
+    await guest('rate', { site, choice: 'flop' }, 401)
+    assert.deepEqual(await read(guest), { level: 'NPC', hype: 1, flop: 1 })
     assert.equal((await read(a)).level, 'NPC')
     await tx(() => put('vote:' + alice.id, site, { day: listingDay(Date.now()) - 1, choice: 'hype' }))
     await a('rate', { site, choice: 'flop' })
@@ -348,10 +389,36 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       })
       assert.equal((await a('state')).applications[0].visibility, 'rejected')
       const request = await a('submit', fields)
+      assert.deepEqual((await guest('contributions')).rows, [])
       const review = { id: request.id, visibility: 'published' }
       await a('admin/application-review', review, 404)
       id = (await root('admin/application-review', review)).id
       await root('admin/application-review', review, 400)
+      const board = await guest('contributions')
+      assert.equal(board.mine, null)
+      assert.deepEqual(board.rows, [{ name: (await a('state')).user.name, count: 1, rank: 1, self: false, level: 0 }])
+      assert.deepEqual((await a('contributions')).mine, { rank: 1, count: 1 })
+      assert.equal(board.levels[0], 10)
+      for (const contributionLevels of [[1], [1,1,3,4,5], [0,2,3,4,5], [1.5,2,3,4,5]]) {
+        await root('admin/settings', { contributionLevels }, 400)
+      }
+      const levels = [1,2,3,4,5]
+      await root('admin/settings', { contributionLevels: levels })
+      assert.deepEqual((await a('state')).config.contributionLevels, levels)
+      assert.deepEqual((await guest('contributions')).levels, levels)
+      const account = (await a('state')).user
+      const setLevel = (level, status = 200) => root('admin/user-level', { id: account.id, level }, status)
+      await client(operations)('admin/user-level', { id: account.id, level: 5 }, 401)
+      for (const invalid of [-1, 6, 2.5, '2', false, undefined]) await setLevel(invalid, 400)
+      for (const level of [5, 0, null]) {
+        await setLevel(level)
+        const publicBoard = await guest('contributions')
+        assert.deepEqual(publicBoard.rows[0], { ...board.rows[0], level: level ?? 1 })
+        assert.equal((await a('state')).user.contributionLevelOverride, level)
+        assert.equal((await a('contributions')).myOverride, level)
+        assert.equal((await root('admin')).users.find(u => u.id === account.id).contributionLevelOverride, level)
+      }
+      await root('admin/settings', { contributionLevels: board.levels })
       await a('draw', { id: request.id }, 400)
       const pool = { enabled: true, prizes: [{ name: '测试奖品', points: 10000 }] }
       await a('admin/lottery', pool, 404)

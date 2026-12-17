@@ -192,6 +192,25 @@
 .rating-actions {
   justify-content: flex-end;
 }
+.rating-summary,
+.rating-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.rating-summary {
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.rating-summary span:first-child svg { color: #f56723 }
+.rating-summary span:nth-child(2) svg { color: #7374e6 }
+.site-card .card-foot:has(.rating-summary) {
+  display: flex;
+  flex-wrap: wrap;
+}
 .rating {
   margin-block: 4px;
   font-size: .8rem;
@@ -264,11 +283,11 @@
   .card-foot .rating button svg, .card-foot .card-checked { display: none }
 }
 @media (hover: none), (pointer: coarse) {
-  .card-foot .rating + .card-health { display: none }
+  .card-foot .rating:has(.rating-actions) + .card-health { display: none }
   .card-foot .rating button { min-height: 38px }
 }
 @media (hover: hover) and (pointer: fine) {
-  .site-card:is(:hover, :has(:focus-visible)) .rating + .card-health {
+  .site-card:is(:hover, :has(:focus-visible)) .rating:has(.rating-actions) + .card-health {
     opacity: 0;
   }
   .site-card:not(:hover):not(:has(:focus-visible)) .rating-actions {
@@ -448,8 +467,7 @@ html[data-mode='dark'] .category-tag {
   }
 }
 .metrics-inline,
-.event-grid,
-.theme-grid {
+.event-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 13px;
@@ -482,10 +500,6 @@ html[data-mode='dark'] .category-tag {
   border-radius: 9px;
   padding: 14px;
   overflow-wrap: anywhere;
-}
-.theme-grid {
-  grid-template-columns: repeat(2, 1fr);
-  margin: 16px 0;
 }
 .modal {
   margin: auto;
@@ -706,9 +720,6 @@ code {
 }
 @media (max-width: 900px) {
   .work-grid {
-    grid-template-columns: 1fr;
-  }
-  .theme-grid {
     grid-template-columns: 1fr;
   }
 }

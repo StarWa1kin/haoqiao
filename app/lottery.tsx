@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useReducedMotion } from 'motion/react'
-import { Gift, Pointer, Sparkles, Ticket, X } from 'lucide-react'
+import { Gift, History, Pointer, RefreshCw, Sparkles, Ticket, Trophy, X } from 'lucide-react'
 import { api, date } from '../shared/ui'
 import './lottery.css'
 
@@ -78,7 +78,6 @@ export default function Lottery({ data, tickets, login, submit, refresh, run, on
     }
   }
   const history = data.applications.filter(a => a.draw).sort((a,b) => b.draw.time - a.draw.time)
-  const rest = 10000 - prizes.reduce((sum,p) => sum + p.points, 0)
   const won = !ticket || !!result?.prize
   return <div className="stack">
     <section className="box-stage">
@@ -122,21 +121,30 @@ export default function Lottery({ data, tickets, login, submit, refresh, run, on
         <button className="unbox-done" onClick={dismiss}>完成</button>
       </>}
     </dialog>
-    <section className="panel">
-      <div className="split"><h2>本期奖池</h2>
-        <button className="btn" disabled={busy} onClick={() => run(refresh)}>刷新奖池与次数</button></div>
-      {enabled ? <div className="box-prizes">
-        {[...prizes, ...(rest ? [{name:'未中奖',points:rest}] : [])].map((p,i) =>
-          <div key={i}><Sparkles size={20}/><strong>{p.name}</strong><span>{p.points/100}%</span></div>)}
-      </div> : <p className="muted">开放后可查看奖品及中奖概率。</p>}
-    </section>
-    {data.user && <section className="panel">
-      <h2>我的开盒记录</h2>
-      {!history.length && <p className="muted">还没有开盒记录</p>}
-      {history.map(a => <div className="list-row" key={a.id} style={{overflowWrap:'anywhere'}}>
-        <div>{a.name}<small className="block muted">{date(a.draw.time)}</small></div>
-        <strong>{a.draw.prize ?? '未中奖'}</strong>
-      </div>)}
-    </section>}
+    <div className="box-details">
+      <section className="panel box-pool">
+        <div className="box-heading">
+          <h2><Trophy size={21}/>本期奖池</h2>
+          <button className="btn" disabled={busy} onClick={() => run(refresh)}
+            aria-label="刷新奖池与次数" title="刷新奖池与次数"><RefreshCw/>刷新</button>
+        </div>
+        {enabled ? <div className="box-prizes">
+          {prizes.map(p => <div className="box-prize" key={p.name}>
+            <Gift size={20}/><strong>{p.name}</strong>
+          </div>)}
+        </div> : <p className="box-empty">开放后可查看本期奖品。</p>}
+      </section>
+      {data.user && <section className="panel box-history">
+        <div className="box-heading">
+          <h2><History size={21}/>我的开盒记录</h2>
+          <small>共 {history.length} 次</small>
+        </div>
+        {!history.length && <p className="box-empty">还没有开盒记录</p>}
+        {history.map(a => <div className="box-record" key={a.id}>
+          <div>{a.name}<small>{date(a.draw.time)}</small></div>
+          {a.draw.prize ? <strong><Gift size={16}/>{a.draw.prize}</strong> : <span>未中奖</span>}
+        </div>)}
+      </section>}
+    </div>
   </div>
 }

@@ -189,3 +189,26 @@ h4 {
 [hidden] {
   display: none !important;
 }
+
+[data-frame="1"] { --ring: linear-gradient(145deg, #73edbd, #06996e); }
+[data-frame="2"] { --ring: linear-gradient(135deg, #45e0ff, #2361f6 65%, #9adfff); }
+[data-frame="3"] { --ring: conic-gradient(#994dff, #f6aeff, #743bf2, #b58aff, #994dff); }
+[data-frame="4"] { --ring: conic-gradient(#da7912, #ffe891, #f59009, #fff6bc, #da7912); }
+[data-frame="5"] { --ring: conic-gradient(#ff5781, #fcbe45, #4ddcc4, #527eff, #b254ff, #ff5781); }
+:is(.avatar, .account-avatar)[data-frame]:not([data-frame="0"]) {
+  position: relative;
+}
+:is(.avatar, .account-avatar)[data-frame]:not([data-frame="0"])::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--ring);
+  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+:is(.avatar, .account-avatar)[data-frame="5"] {
+  box-shadow: 0 0 14px #b254ff70;
+}

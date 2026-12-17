@@ -5,6 +5,7 @@ import {
   createHash,
 } from 'node:crypto'
 import { promisify } from 'node:util'
+import { nicknameError } from '../shared/nickname.mjs'
 import { get, put, del, uid, now } from './db.mjs'
 import { Problem } from './net.mjs'
 const derive = promisify(scryptCallback)
@@ -72,6 +73,7 @@ export function publicUser(u) {
         role: u.role,
         rawIP: !!u.rawIP,
         mode: u.mode,
+        contributionLevelOverride: u.contributionLevelOverride ?? null,
       }
     : null
 }
@@ -109,6 +111,11 @@ export async function logout(req, res, cookie = PORTAL_SESSION) {
   await revoke(req, cookie)
   setSessionCookie(res, cookie, '', 0)
 }
+export function validatedNickname(name) {
+  const error = nicknameError(name)
+  if (error) throw new Problem(error)
+  return name.trim()
+}
 export async function userRecord(
   email,
   password,
@@ -122,9 +129,9 @@ export async function userRecord(
   if (await get('email', email)) throw new Problem('该邮箱已注册', 409)
   const u = {
     id: uid(),
-    name: String(name || email.split('@')[0])
-      .trim()
-      .slice(0, 42),
+    name: role === 'admin'
+      ? String(name || email.split('@')[0]).trim().slice(0, 42)
+      : validatedNickname(name),
     email,
     password: await passwordHash(password),
     role,

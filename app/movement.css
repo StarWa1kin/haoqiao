@@ -142,3 +142,93 @@
     }
   }
 }
+
+.vote-burst {
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  width: 0;
+  height: 0;
+  --drift: -26px;
+  --tilt: -10deg;
+}
+.vote-burst[data-vote='flop'] {
+  --drift: 26px;
+  --tilt: 10deg;
+}
+.vote-burst::before,
+.vote-burst::after,
+.vote-burst i,
+.vote-burst b {
+  position: absolute;
+  translate: -50% -50%;
+}
+.vote-burst::before,
+.vote-burst::after {
+  content: '';
+  width: 142px;
+  height: 142px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 14px currentColor, inset 0 0 16px currentColor;
+  background: radial-gradient(white, transparent 68%);
+  animation: vote-ring 460ms cubic-bezier(.16,.7,.35,1) both;
+}
+.vote-burst::after {
+  width: 98px;
+  height: 98px;
+  border-color: white;
+  animation-delay: 75ms;
+}
+.vote-burst i {
+  width: 7px;
+  height: 13px;
+  border-radius: 5px;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  animation: vote-spark 730ms cubic-bezier(.16,.72,.33,1) both;
+}
+.vote-burst[data-vote='flop'] i {
+  border-radius: 80% 0 80% 80%;
+  width: 11px;
+  height: 11px;
+}
+.vote-burst i:nth-child(3n) {
+  width: 21px;
+  height: 21px;
+  clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 63%, 50% 100%, 38% 63%, 0 50%, 38% 37%);
+}
+.vote-burst b {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  color: inherit;
+  font: 1000 38px/1 'Microsoft YaHei', sans-serif;
+  letter-spacing: -.18em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 7px white;
+  filter: drop-shadow(0 3px 0 #28164366) drop-shadow(0 0 10px currentColor);
+  animation: vote-pop 950ms cubic-bezier(.2,.75,.3,1) both;
+}
+.vote-burst svg {
+  width: 60px;
+  margin-right: 3px;
+  -webkit-text-stroke: 0;
+}
+@keyframes vote-ring {
+  from { transform: scale(.16) }
+  to { transform: scale(1.2); opacity: 0 }
+}
+@keyframes vote-spark {
+  from { transform: scale(.2); opacity: 0 }
+  12% { opacity: 1 }
+  52% { transform: translate(var(--dx), var(--dy)) rotate(var(--spin)); opacity: 1 }
+  to { transform: translate(calc(var(--dx) * 1.13), calc(var(--dy) + var(--drift))) rotate(calc(var(--spin) + 80deg)) scale(.2); opacity: 0 }
+}
+@keyframes vote-pop {
+  from { transform: translateY(32%) scale(.3); opacity: 0 }
+  21% { transform: scale(1.18) rotate(var(--tilt)); opacity: 1 }
+  38% { transform: scale(1) rotate(calc(var(--tilt) * .6)) }
+  73% { transform: translateY(calc(var(--drift) * .4)) rotate(var(--tilt)); opacity: 1 }
+  to { transform: translateY(var(--drift)) scale(.8) rotate(var(--tilt)); opacity: 0 }
+}

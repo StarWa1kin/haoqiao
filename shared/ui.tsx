@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useId } from 'react'
+import { useState, useId, type ReactNode, type InputHTMLAttributes } from 'react'
 import { ModalOverlay, Modal as Surface, Dialog } from 'react-aria-components'
 import { Choice, DateControl, ArtworkInput, Stepper } from './controls'
 import { X } from 'lucide-react'
@@ -59,7 +59,8 @@ export function Status({ s }) {
     </span>
   )
 }
-export function Modal({ title, close, children }) {
+export function Modal({ title, close, children, heading = null as ReactNode, className = '',
+  onEnter = undefined as ((element: HTMLElement) => void) | undefined }) {
   return (
     <ModalOverlay
       isOpen
@@ -69,10 +70,10 @@ export function Modal({ title, close, children }) {
       }}
       className="sx-overlay"
     >
-      <Surface className="modal sx-surface">
+      <Surface className={`modal sx-surface ${className}`} onEnter={onEnter}>
         <Dialog aria-label={title} className="sx-dialog">
           <div className="section-head">
-            <h2>{title}</h2>
+            {heading ?? <h2>{title}</h2>}
             <button className="icon-btn" aria-label="关闭" onClick={close}>
               <X />
             </button>
@@ -84,6 +85,7 @@ export function Modal({ title, close, children }) {
   )
 }
 export type Field = {
+  renderInput?: (props: InputHTMLAttributes<HTMLInputElement>) => ReactNode
   key: string
   label: string
   type?: string
@@ -104,7 +106,7 @@ export function Form({
 }: {
   fields: Field[]
   save: (v: any) => Promise<any>
-  button?: string
+  button?: ReactNode
   children?: any
 }) {
   const prefix = useId()
@@ -194,6 +196,7 @@ export function Form({
               <Stepper {...control} min={f.min} max={f.max} />
             ) : f.type === 'textarea' ? (
               <textarea
+                placeholder={f.placeholder}
                 maxLength={f.maxLength}
                 className="sx-text"
                 id={id}
@@ -202,21 +205,19 @@ export function Form({
                 onChange={(e) => update(e.target.value)}
               />
             ) : (
-              <input
-                className="sx-text"
-                id={id}
-                maxLength={f.maxLength}
-                type={f.type || 'text'}
-                min={f.min}
-                max={f.max}
-                autoComplete={
-                  f.type === 'password' ? 'current-password' : undefined
-                }
-                required={f.required}
-                placeholder={f.placeholder}
-                value={v[f.key]}
-                onChange={(e) => update(e.target.value)}
-              />
+              (f.renderInput ?? ((props) => <input {...props} />))({
+                className: 'sx-text',
+                id,
+                maxLength: f.maxLength,
+                type: f.type || 'text',
+                min: f.min,
+                max: f.max,
+                autoComplete: f.type === 'password' ? 'current-password' : undefined,
+                required: f.required,
+                placeholder: f.placeholder,
+                value: v[f.key],
+                onChange: (e) => update(e.target.value),
+              })
             )}
             {f.hint && <small className="muted">{typeof f.hint === 'function' ? f.hint(v) : f.hint}</small>}
           </div>

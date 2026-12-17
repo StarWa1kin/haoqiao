@@ -19,10 +19,31 @@
 .box-stage .box-action { display:inline-flex; align-items:center; justify-content:center; gap:9px; padding:13px 34px; font-size:17px; font-weight:750; border:0; border-radius:28px; background:linear-gradient(#fff4a5,#ffc84e); color:#381360; box-shadow:0 4px #eb8d37 }
 .box-stage .box-action:enabled:hover { filter:brightness(1.08) }
 .box-stage .box-action:disabled { opacity:.72 }
-.box-prizes { margin-top:16px; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr)) }
-.box-prizes > div { display:flex; gap:10px; align-items:center; padding:16px; border-radius:12px; background:var(--panel-soft); overflow-wrap:anywhere }
-.box-prizes svg,.box-prizes span { color:var(--accent); flex:none }
-.box-prizes span { margin-left:auto; font-variant-numeric:tabular-nums }
+.box-details { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; font-variant-numeric:tabular-nums }
+.box-pool { flex:2 1 350px }
+.box-history { flex:3 1 420px }
+.box-heading,.box-record,.box-prize {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; overflow-wrap:anywhere;
+}
+.box-heading { min-height:38px; margin-bottom:14px; flex-wrap:wrap }
+.box-heading h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:19px }
+.box-heading svg,.box-prize svg { flex:none; color:var(--accent) }
+.box-heading .btn { min-height:36px; padding:6px 11px; font-size:13px }
+.box-details small,.box-empty { color:var(--muted); font-size:13px }
+.box-empty { text-align:center; padding:28px 0; margin:0 }
+.box-prizes { display:grid; gap:10px }
+.box-pool:only-child .box-prizes { grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)) }
+.box-prize { justify-content:flex-start; min-height:58px; padding:10px 15px; background:var(--panel-soft); border-radius:12px }
+.box-record { min-height:68px; padding:9px 0; line-height:1.45 }
+.box-record + .box-record { border-top:1px solid var(--line) }
+.box-record:last-child { min-height:58px; padding-bottom:0 }
+.box-record small { display:block; margin-top:2px }
+.box-record > span { flex:none; color:var(--muted); font-size:14px }
+.box-record strong {
+  display:flex; align-items:center; gap:6px; max-width:55%; padding:5px 10px;
+  border-radius:9px; background:var(--accent-soft); color:var(--accent); font-size:14px;
+}
+.box-record svg { flex:none }
 .box-stage .box-toy {
   position:relative; width:min(42%,340px); flex:none; aspect-ratio:1.22;
   background:transparent; border:0; box-shadow:none; padding:0; height:auto;
