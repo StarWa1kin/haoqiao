@@ -1,6 +1,7 @@
 import { resolveTxt } from 'node:dns/promises'
 import { randomBytes } from 'node:crypto'
 import { branding } from '../shared/branding.mjs'
+import { registrationPasswordError } from '../shared/password.mjs'
 import { defaultDailyListingLimit, listingDay } from '../shared/listing.mjs'
 import { get, put, tx, all, now, uid } from './db.mjs'
 import { address, Problem } from './net.mjs'
@@ -65,6 +66,8 @@ async function verifyOwner(u, b) {
 
 async function mutate(cmd, b, u, req, res) {
   if (cmd === 'register') {
+    const error = registrationPasswordError(b.password, b.confirmPassword)
+    if (error) fail(error)
     const user = await userRecord(b.email, b.password, b.name)
     await login(user, req, res)
     return publicUser(user)

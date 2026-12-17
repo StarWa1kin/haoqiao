@@ -5,6 +5,7 @@ import {
   createHash,
 } from 'node:crypto'
 import { promisify } from 'node:util'
+import { emailError } from '../shared/email.mjs'
 import { nicknameError } from '../shared/nickname.mjs'
 import { get, put, del, uid, now } from './db.mjs'
 import { Problem } from './net.mjs'
@@ -14,9 +15,9 @@ export const emailKey = (v) =>
   String(v || '')
     .trim()
     .toLowerCase()
-export async function passwordHash(p) {
-  if (typeof p !== 'string' || p.length < 10 || p.length > 200)
-    throw new Problem('密码需要 10 到 200 个字符')
+export async function passwordHash(p, minLength = 10) {
+  if (typeof p !== 'string' || p.length < minLength || p.length > 200)
+    throw new Problem(`密码需要 ${minLength} 到 200 个字符`)
   const salt = randomBytes(16).toString('hex')
   return salt + ':' + (await derive(p, salt, 64)).toString('hex')
 }
@@ -123,9 +124,9 @@ export async function userRecord(
   role = 'user',
   rawIP = false,
 ) {
+  const error = emailError(email)
+  if (error) throw new Problem(error)
   email = emailKey(email)
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180)
-    throw new Problem('请输入有效邮箱')
   if (await get('email', email)) throw new Problem('该邮箱已注册', 409)
   const u = {
     id: uid(),
@@ -133,7 +134,7 @@ export async function userRecord(
       ? String(name || email.split('@')[0]).trim().slice(0, 42)
       : validatedNickname(name),
     email,
-    password: await passwordHash(password),
+    password: await passwordHash(password, role === 'user' ? 8 : 10),
     role,
     rawIP: role === 'admin' && rawIP,
     disabled: false,

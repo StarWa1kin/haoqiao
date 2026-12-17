@@ -2,6 +2,8 @@ import { useState, type InputHTMLAttributes } from 'react'
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UserRound } from 'lucide-react'
 import { Form } from './ui'
 import PortalModal from './portal-modal'
+import { emailError } from '../shared/email.mjs'
+import { passwordHint, registrationPasswordError } from '../shared/password.mjs'
 import { nicknameError, nicknameLength, nicknameLimit } from '../shared/nickname.mjs'
 
 export const nicknameField = {
@@ -51,12 +53,21 @@ export default function AuthDialog({ name, logo, close, save }) {
             placeholder: register ? '请输入邮箱' : '请输入账号或邮箱',
             renderInput: input(register ? 'email' : 'username') },
           { key: 'password', label: '密码', type: 'password', required: true,
-            placeholder: '请输入密码', hint: register ? '至少 10 个字符' : '',
+            placeholder: '请输入密码', hint: register ? passwordHint : '',
             renderInput: input(register ? 'new-password' : 'current-password') },
+          ...(register ? [{
+            key: 'confirmPassword', label: '确认密码', type: 'password', required: true,
+            placeholder: '请再次输入密码', renderInput: input('new-password'),
+          }] : []),
         ]}
         button={<>{register ? '注册并登录' : '登录'}<ArrowRight size={18} /></>}
         save={(values) => {
-          if (register) checkNickname(values.name)
+          if (register) {
+            checkNickname(values.name)
+            const error = emailError(values.email) ||
+              registrationPasswordError(values.password, values.confirmPassword)
+            if (error) throw new Error(error)
+          }
           return save(register ? 'register' : 'login', values)
         }}
       />

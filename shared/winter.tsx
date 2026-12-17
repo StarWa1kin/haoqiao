@@ -1,7 +1,13 @@
 'use client'
 
 import { Snowflake } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import './winter.css'
+
+// A start beyond 100% lets the flake drift off screen intact.
+function meltStart(chance: number) {
+  return chance < 0.5 ? 15 + chance * 136 + '%' : '110%'
+}
 
 // Stagger the flakes deterministically so server and client render the same sky.
 const flakes = Array.from({ length: 82 }, (_, i) => {
@@ -14,8 +20,15 @@ const flakes = Array.from({ length: 82 }, (_, i) => {
         left: ((i * 61.8034) % 104) - 2 + '%',
         width: size,
         opacity: size / 10,
+        '--melt-start': meltStart((i * 0.75487766) % 1),
+        '--melt-duration': 120 / speed + '%',
         animationDuration: speed + 's',
         animationDelay: -((i * 0.41421) % 1) * speed + 's',
+      } as CSSProperties}
+      onAnimationIteration={({ animationName, currentTarget }) => {
+        if (animationName === 'snow-melt') {
+          currentTarget.style.setProperty('--melt-start', meltStart(Math.random()))
+        }
       }}
     >
       {i % 4 === 0 && <Snowflake size={size + 8} />}

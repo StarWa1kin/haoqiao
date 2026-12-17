@@ -122,15 +122,23 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
     assert.deepEqual(await live(), [])
   })
   const ten = '一二三四五六七八九👩‍💻'
-  await a('register', { email: 'a' + suffix + '@example.org', password, name: ten + '十' }, 400)
-  const alice = await a('register', {
-    email: 'a' + suffix + '@example.org',
-    password,
-    name: '甲',
+  const registration = {
+    email: 'a' + suffix + '@example.org', name: '甲',
+    password: 'Test1234', confirmPassword: 'Test1234',
+  }
+  await a('register', { ...registration, name: ten + '十' }, 400)
+  await a('register', { ...registration, email: 'a..b@example.org' }, 400)
+  await t.test('registration requires matching alphanumeric passwords of 8 to 200 characters', async () => {
+    for (const invalid of ['Test123', 'Test123!', 'Test 123', 'Test_123', 'a'.repeat(201)]) {
+      await a('register', { ...registration, password: invalid, confirmPassword: invalid }, 400)
+    }
+    await a('register', { ...registration, confirmPassword: undefined }, 400)
+    await a('register', { ...registration, confirmPassword: 'test1234' }, 400)
   })
+  const alice = await a('register', registration)
   await b('register', {
+    ...registration,
     email: 'b' + suffix + '@example.org',
-    password,
     name: '乙',
   })
   await t.test('suggestions require login and are only listed for administrators', async () => {
@@ -339,7 +347,7 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
   await t.test(
     'management endpoints and sessions belong to the operations app',
     async () => {
-      await client(operations)('login', { email: alice.email, password }, 403)
+      await client(operations)('login', { email: alice.email, password: registration.password }, 403)
       await client(operations)('admin', undefined, 401)
       const portalSession = { cookie: '' }
       const portalAdmin = client(portal, portalSession)

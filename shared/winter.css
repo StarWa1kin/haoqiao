@@ -12,10 +12,12 @@
   border-radius: 50%;
   background: white;
   box-shadow: 0 0 3px 1px #559edcb3, 0 0 6px #ffffffa8;
-  animation: snow-fall linear infinite;
+  animation: snow-fall linear infinite, snow-melt step-end infinite;
+  animation-timing-function: linear,
+    linear(0, 0 var(--melt-start), 1 calc(var(--melt-start) + var(--melt-duration)), 1);
 }
 .winter-snow i:nth-child(even) {
-  animation-name: snow-drift;
+  animation-name: snow-drift, snow-melt;
 }
 .winter-snow svg { display: none; }
 html[data-mode='light'] .winter-snow i {
@@ -32,15 +34,18 @@ html[data-mode='light'] .winter-snow svg {
   filter: drop-shadow(0 0 1px white);
 }
 @keyframes snow-fall {
-  0% { transform: translate(0, 0); }
-  35% { transform: translate(35px, 36vh); }
-  70% { transform: translate(-8px, 72vh); }
-  100% { transform: translate(28px, calc(100vh + 20px)); }
+  0% { translate: 0 0; }
+  35% { translate: 35px 36vh; }
+  70% { translate: -8px 72vh; }
+  100% { translate: 28px calc(100vh + 20px); }
 }
 @keyframes snow-drift {
-  0% { transform: translate(0, 0); }
-  50% { transform: translate(-46px, 51vh); }
-  100% { transform: translate(4px, calc(100vh + 20px)); }
+  0% { translate: 0 0; }
+  50% { translate: -46px 51vh; }
+  100% { translate: 4px calc(100vh + 20px); }
+}
+@keyframes snow-melt {
+  to { opacity: 0; scale: 0; }
 }
 .winter-top {
   position: fixed;
