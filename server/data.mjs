@@ -1,6 +1,7 @@
 import { branding } from '../shared/branding.mjs'
 import { lottery } from './lottery.mjs'
-import { defaultDailyListingLimit } from '../shared/listing.mjs'
+import { ratingLevel } from '../shared/ratings.mjs'
+import { listingDay, defaultDailyListingLimit } from '../shared/listing.mjs'
 import { defaultAdSeconds } from '../shared/ads.mjs'
 import { all, get, uid, now, put, siteFields, sql } from './db.mjs'
 import { Problem, address } from './net.mjs'
@@ -73,7 +74,7 @@ export async function siteVisits() {
   return new Map(views.map((row) => [row.site, Number(row.visits)]))
 }
 export async function state(u) {
-  const [sites, config, follows, owners, groups, ads, banners, visits] =
+  const [sites, config, follows, owners, groups, ads, banners, visits, ratings, votes] =
     await Promise.all([
       all('site'),
       get('config', 'platform'),
@@ -83,7 +84,12 @@ export async function state(u) {
       all('ad'),
       all('banner'),
       siteVisits(),
+      all('rating'),
+      u ? all('vote:' + u.id) : [],
     ])
+  const totals = new Map(ratings.map(r => [r.id, r]))
+  const today = listingDay(now())
+  const choices = new Map(votes.filter(v => v.day === today).map(v => [v.id, v.choice]))
   const existing = new Set(sites.map(s => s.id))
   const mine = follows.filter((f) => f.user === u?.id && !f.removed && existing.has(f.site)),
     mineOwners = owners.filter((v) => v.user === u?.id && v.verified && existing.has(v.site))
@@ -108,7 +114,11 @@ export async function state(u) {
           u?.role === 'admin',
       )
       .sort((a, b) => b.added - a.added)
-      .map((s) => ({ ...siteView(s), visits: visits.get(s.id) ?? 0 })),
+      .map((s) => {
+        const { hype = 0, flop = 0 } = totals.get(s.id) ?? {}
+        const rating = { hype, flop, level: ratingLevel({ hype, flop }, config), choice: choices.get(s.id) }
+        return { ...siteView(s), visits: visits.get(s.id) ?? 0, rating }
+      }),
     applications: u
       ? (await all('application'))
           .filter((a) => a.submitter === u.id)

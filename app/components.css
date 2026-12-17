@@ -79,6 +79,222 @@
   inset: 0;
   border-radius: var(--radius);
 }
+[data-level='夯爆了'] { --rating-color: #ff712e }
+[data-level='拉完了'] { --rating-color: #9482ff }
+.site-card[data-level='夯爆了'] {
+  --sticker: linear-gradient(105deg, #f44816, #c52b13);
+  --tilt: -6deg;
+  --texture: repeating-linear-gradient(125deg, #ffae421c 0 5px, transparent 5px 13px);
+}
+.site-card[data-level='拉完了'] {
+  --sticker: linear-gradient(105deg, #7763df, #5141ae);
+  --tilt: 5deg;
+  --texture: radial-gradient(circle, #a49aff55 1.2px, transparent 1.4px) 0 0 / 9px 9px;
+}
+.site-card:is([data-level='夯爆了'], [data-level='拉完了']) {
+  container-type: inline-size;
+  border-color: color-mix(in srgb, var(--rating-color) 68%, var(--line));
+  background: radial-gradient(ellipse 85% 125% at 85% -16%, color-mix(in srgb, var(--rating-color) 36%, transparent), transparent 92%),
+    color-mix(in srgb, var(--rating-color) 5%, var(--surface));
+}
+.site-card:is([data-level='夯爆了'], [data-level='拉完了'])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--texture);
+  mask-image: radial-gradient(ellipse 56% 68% at 85% 0%, black, transparent);
+  pointer-events: none;
+}
+.level-sticker {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  flex: none;
+  margin-inline-start: auto;
+  padding: 4px 10px 4px 32px;
+  border: 2px solid #fff;
+  border-radius: 16px 10px 14px 9px;
+  color: white;
+  background: var(--sticker);
+  font: 900 13px/1.25 'Microsoft YaHei', system-ui, sans-serif;
+  letter-spacing: .04em;
+  transform: rotate(var(--tilt));
+  box-shadow: 0 3px 0 #17133124, 0 5px 12px #1c143422;
+}
+.level-sticker svg {
+  position: absolute;
+  width: 43px;
+  left: -10px;
+  bottom: -5px;
+  filter: drop-shadow(0 2px 1px #23153c30);
+}
+.level-sticker + .card-bookmark { margin-inline-start: 0 }
+@container (max-width: 340px) {
+  .card-top:has(.level-sticker) { gap: 7px }
+  .card-top:has(.level-sticker) h3 { font-size: .94rem }
+  .card-top:has(.level-sticker) .site-logo { width: 36px; height: 36px }
+  .level-sticker { font-size: 12px; padding: 3px 6px 3px 25px }
+  .level-sticker svg { width: 34px; left: -7px; bottom: -4px }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .level-sticker { transition: transform 230ms cubic-bezier(.2,.8,.3,1.4) }
+  .site-card:hover .level-sticker { transform: rotate(0deg) scale(1.06) }
+}
+@property --card-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes card-border-flow {
+  to { --card-angle: 360deg }
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-card:hover {
+    box-shadow: 0 0 16px color-mix(in srgb, var(--rating-color, var(--accent)) 28%, transparent), var(--shadow);
+  }
+  @supports (mask-composite: exclude) {
+    .site-card::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 2px;
+      pointer-events: none;
+      --glow: var(--rating-color, var(--accent));
+      background: repeating-conic-gradient(from var(--card-angle),
+        transparent 0deg 55deg,
+        var(--glow) 136deg,
+        color-mix(in srgb, var(--glow) 35%, white) 153deg,
+        var(--glow) 160deg,
+        transparent 180deg);
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      opacity: 0;
+    }
+    .site-card:hover::before { opacity: 1 }
+    @media (prefers-reduced-motion: no-preference) {
+      .site-card::before {
+        transition: opacity 180ms ease-out;
+        animation: card-border-flow 3s linear infinite paused;
+      }
+      .site-card:hover::before { animation-play-state: running }
+    }
+  }
+}
+.rating,
+.rating-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rating-actions {
+  justify-content: flex-end;
+}
+.rating {
+  margin-block: 4px;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.rating strong {
+  margin-right: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: color-mix(in srgb, var(--rating-color, var(--muted)) 58%, var(--ink));
+  background: color-mix(in srgb, var(--rating-color, var(--muted)) 15%, transparent);
+}
+.rating button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  font: inherit;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  --vote-color: #f56723;
+}
+.rating button:last-child { --vote-color: #7374e6 }
+.rating button svg { color: var(--vote-color) }
+.rating button:disabled { cursor: default }
+.rating button:is(:enabled:hover, [aria-pressed='true']) {
+  border-color: var(--vote-color);
+  background: color-mix(in srgb, var(--vote-color) 14%, var(--surface));
+  opacity: 1;
+}
+.site-card .card-foot {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) 1fr;
+  container-type: inline-size;
+  overflow: clip;
+  overflow-clip-margin: 12px;
+}
+.card-foot .category-tag {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.card-foot .rating {
+  display: contents;
+}
+.card-health,
+.card-foot .rating-actions {
+  grid-area: 1 / 2;
+  justify-self: end;
+  white-space: nowrap;
+}
+.card-health {
+  pointer-events: none;
+}
+.card-foot .rating-actions {
+  flex-wrap: nowrap;
+}
+@container (max-width: 330px) {
+  .card-foot .rating-actions small { display: none }
+  .card-foot .rating button { padding-inline: 6px }
+}
+@container (max-width: 265px) {
+  .card-foot .rating button svg, .card-foot .card-checked { display: none }
+}
+@media (hover: none), (pointer: coarse) {
+  .card-foot .rating + .card-health { display: none }
+  .card-foot .rating button { min-height: 38px }
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-card:is(:hover, :has(:focus-visible)) .rating + .card-health {
+    opacity: 0;
+  }
+  .site-card:not(:hover):not(:has(:focus-visible)) .rating-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .site-card .card-health {
+      transition: opacity 120ms ease-out 90ms;
+    }
+    .site-card:is(:hover, :has(:focus-visible)) .card-health {
+      transition-delay: 0ms;
+    }
+    .site-card .rating-actions {
+      transform-origin: bottom right;
+      transition: transform 260ms cubic-bezier(.2, .85, .25, 1.12), opacity 160ms ease-out;
+    }
+    .site-card:not(:hover):not(:has(:focus-visible)) .rating-actions {
+      transform: translate(48px, 52px) scale(.58);
+      transition: transform 180ms cubic-bezier(.45, 0, .8, .35), opacity 150ms ease-in;
+    }
+    .site-card .rating-actions:has(:focus-visible) {
+      transition: none;
+    }
+  }
+}
 .card-foot {
   display: flex;
   align-items: center;

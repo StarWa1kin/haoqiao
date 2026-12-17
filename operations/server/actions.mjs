@@ -2,7 +2,8 @@ import { brandFields, branding } from '../../shared/branding.mjs'
 import { maxAdSeconds } from '../../shared/ads.mjs'
 import { defaultDailyListingLimit, maxDailyListingLimit } from '../../shared/listing.mjs'
 import { themeNames } from '../../shared/themes.mjs'
-import { del, all, get, now, put, siteFields, uid } from '../../server/db.mjs'
+import { ratingDefaults } from '../../shared/ratings.mjs'
+import { sql, del, all, get, now, put, siteFields, uid } from '../../server/db.mjs'
 import {
   addRevision,
   adInput,
@@ -129,7 +130,14 @@ export async function adminChange(cmd, b, u) {
   }
   if (cmd === 'settings') {
     const config = await get('config', 'platform')
-    const settings = { ...config, ...b }
+    const settings = { ...ratingDefaults, ...config, ...b }
+    const thresholds = {}
+    for (const key of Object.keys(ratingDefaults)) {
+      const raw = settings[key]
+      const value = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : raw
+      if (!Number.isSafeInteger(value) || value < 1) fail('锐评阈值必须是正整数')
+      thresholds[key] = value
+    }
     const { theme, webmasterEmail = '', webmasterWechat = '', webmasterWechatQr = '' } = settings
     const { siteLogo = '' } = settings
     const brand = {}
@@ -213,6 +221,7 @@ export async function adminChange(cmd, b, u) {
       webmasterWechatQr,
       retention,
       dailyListingLimit,
+      ...thresholds,
       interval,
       failures,
       categories,
@@ -246,7 +255,11 @@ export async function adminChange(cmd, b, u) {
     if (cmd === 'site-delete') {
       const linked = (await all('banner')).find(banner => banner.kind === 'site' && selected.has(banner.target))
       if (linked) fail('请先修改关联站点的 Banner 跳转目标')
-      for (const site of sites) await del('site', site.id)
+      for (const site of sites) {
+        await del('site', site.id)
+        await del('rating', site.id)
+        await sql("DELETE FROM records WHERE kind LIKE 'vote:%' AND id=?", [site.id])
+      }
       return
     }
     if (category !== undefined) {

@@ -1,4 +1,5 @@
 import { branding } from '../../shared/branding.mjs'
+import { ratingDefaults } from '../../shared/ratings.mjs'
 import { defaultDailyListingLimit } from '../../shared/listing.mjs'
 import { all, get, tx } from '../../server/db.mjs'
 import { compareAds, siteVisits } from '../../server/data.mjs'
@@ -48,7 +49,7 @@ export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
         notices: (await all('notice')).sort((a, b) => b.start - a.start),
         creatives,
         users: users.map((u) => ({ ...publicUser(u), disabled: u.disabled })),
-        config: { dailyListingLimit: defaultDailyListingLimit, ...config, ...branding(config) },
+        config: { ...ratingDefaults, dailyListingLimit: defaultDailyListingLimit, ...config, ...branding(config) },
       }
     }
     if (cmd === 'revisions') {

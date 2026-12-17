@@ -13,7 +13,7 @@ import {
   Globe,
   Check,
 } from 'lucide-react'
-import { api, domain, date, Logo, Status, localTime, visText } from './ui'
+import { Rating, api, domain, date, Logo, Status, localTime, visText } from './ui'
 
 function Description({ text }: { text: string }) {
   const chars = typeof Intl.Segmenter === 'function'
@@ -184,6 +184,7 @@ export default function Detail({ id, ctx, compact = false }) {
           </div>
           <span className="category-tag">{s.category}</span>
         </div>
+        <Rating s={data.sites.find(site => site.id === id)} onRate={ctx.rate} />
         <p className="detail-description">
           {s.description && !reduced
             ? <Description key={id} text={s.description} />

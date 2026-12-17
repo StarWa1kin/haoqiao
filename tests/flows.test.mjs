@@ -119,6 +119,30 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
     password,
     name: '乙',
   })
+  await t.test('daily site ratings and adjustable thresholds', async () => {
+    const [first, second] = (await guest('state')).sites
+    const site = first.id
+    const read = async client => (await client('state')).sites.find(s => s.id === site).rating
+    assert.equal(first.rating.level, 'NPC')
+    await guest('rate', { site, choice: 'hype' }, 401)
+    await a('rate', { site, choice: 'invalid' }, 400)
+    await root('admin/settings', { flopThreshold: 0 }, 400)
+    await root('admin/settings', { hypeThreshold: '1', flopThreshold: 1 })
+    const results = await Promise.all([1, 2].map(() =>
+      a('rate', { site, choice: 'hype' }, [200, 400])))
+    assert.deepEqual(results.sort(), [200, 400])
+    await a('rate', { site, choice: 'flop' }, 400)
+    await a('rate', { site: second.id, choice: 'flop' })
+    assert.deepEqual(await read(a), { level: '夯爆了', hype: 1, flop: 0, choice: 'hype' })
+    assert.equal((await read(guest)).choice, undefined)
+    await b('rate', { site, choice: 'flop' })
+    assert.equal((await read(a)).level, 'NPC')
+    await tx(() => put('vote:' + alice.id, site, { day: listingDay(Date.now()) - 1, choice: 'hype' }))
+    await a('rate', { site, choice: 'flop' })
+    assert.equal((await read(a)).level, '拉完了')
+    await root('admin/settings', { hypeThreshold: 10, flopThreshold: 10 })
+    assert.equal((await read(a)).level, 'NPC')
+  })
   let id
   await t.test(
     'banner scheduling, ordering, tracking, revision and removal',

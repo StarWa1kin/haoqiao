@@ -75,6 +75,19 @@ async function mutate(cmd, b, u, req, res) {
   }
   need(u)
   if (cmd === 'draw') return draw(u, b)
+  if (cmd === 'rate') {
+    const { site, choice } = b
+    if (typeof site !== 'string' || !['hype', 'flop'].includes(choice)) fail()
+    if ((await get('site', site))?.visibility !== 'published') fail('仅可锐评已上架站点')
+    const kind = 'vote:' + u.id
+    const day = listingDay(now())
+    if ((await get(kind, site))?.day === day) fail('今天已锐评过该站点，明天再来吧')
+    const totals = await get('rating', site) ?? { hype: 0, flop: 0 }
+    totals[choice]++
+    await put(kind, site, { day, choice })
+    await put('rating', site, totals)
+    return
+  }
   if (cmd === 'logout') return logout(req, res)
   if (cmd === 'mode') {
     if (!['light', 'dark'].includes(b.mode)) fail()

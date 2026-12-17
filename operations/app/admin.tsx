@@ -74,6 +74,16 @@ const settingFields: Record<string, Field[]> = {
       hint: '微信号和二维码可单独设置。保存后仅公开已填写的项目。',
     },
   ],
+  锐评设置: [
+    {
+      key: 'hypeThreshold', label: '夯爆了 · 累计夯票数', type: 'number', min: 1, required: true,
+      hint: '每位登录用户每天可对每个站点投一次夯或拉，北京时间零点恢复投票资格。票数持续累计。',
+    },
+    {
+      key: 'flopThreshold', label: '拉完了 · 累计拉票数', type: 'number', min: 1, required: true,
+      hint: '达到阈值即切换卡片样式。两项均达标时取票数较多的一方，平票或均未达标时显示 NPC。',
+    },
+  ],
   收录设置: [
     {
       key: 'dailyListingLimit',

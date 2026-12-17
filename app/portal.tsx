@@ -233,6 +233,15 @@ export default function Portal({ initial, initialPath }) {
   function dialog(title, node) {
     MD({ kind: 'node', title, node })
   }
+  useEffect(() => {
+    if (!u) return
+    const delay = 86400000 - ((Date.now() + 8 * 3600000) % 86400000)
+    const timer = setTimeout(() => run(refresh), delay + 500)
+    return () => clearTimeout(timer)
+  }, [data.user])
+  function rate(site, choice) {
+    run(() => guard(() => action('rate', { site, choice }, '锐评成功，明天还能再评')))
+  }
   function toggle(s) {
     const f = data.follows.find((x) => x.site === s.id)
     return guard(async () => {
@@ -352,6 +361,7 @@ export default function Portal({ initial, initialPath }) {
     nav,
     guard,
     toggle,
+    rate,
     epoch,
     openAuth,
     close: () => MD(null),
@@ -661,6 +671,7 @@ export default function Portal({ initial, initialPath }) {
                           key={s.id}
                           s={s}
                           follow={data.follows.some((f) => f.site === s.id)}
+                          onRate={rate}
                           onFollow={() => run(() => toggle(s))}
                           onOpen={(event) => nav('/sites/' + s.id, event)}
                         />
