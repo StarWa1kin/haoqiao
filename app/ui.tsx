@@ -46,7 +46,9 @@ const ids: any = {
 }
 export function Logo({ s, large = false }) {
   const [bad, setBad] = useState(false)
-  const [bg, mark] = ids[s.id] || ['#e8edff', s.name.slice(0, 1)]
+  const cached = s.icon?.startsWith('data:image/')
+  const [bg, mark] = (!cached && ids[s.id]) || ['#e8edff', Array.from(String(s.name))[0]]
+  useEffect(() => setBad(false), [s.icon])
   return (
     <span
       aria-hidden
@@ -76,7 +78,7 @@ export function Logo({ s, large = false }) {
         <Triangle size={24} fill="currentColor" />
       ) : mark === 'framer' ? (
         <Frame size={23} />
-      ) : !ids[s.id] && s.icon && !bad ? (
+      ) : (cached || !ids[s.id]) && s.icon && !bad ? (
         <img
           alt=""
           src={s.icon}

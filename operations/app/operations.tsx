@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { LogOut, Shield } from 'lucide-react'
+import { LogOut, ShieldCheck, UserRound } from 'lucide-react'
 import { api, Form, Modal, type Field } from '../../shared/ui'
 import Admin from './admin'
 
@@ -64,12 +64,12 @@ export default function Operations({ initialUser, initialTheme, initialBrand }) 
           <a href="/" className="operations-brand">
             {siteLogo ? (
               <img src={siteLogo} width={24} height={24} alt="" style={{ objectFit: 'contain' }} />
-            ) : <Shield size={19} aria-hidden="true" />}
-            {siteName}运营后台
+            ) : <span className="brand-mark"><ShieldCheck size={21} aria-hidden="true" /></span>}
+            <span>{siteName}</span><small>运营后台</small>
           </a>
           {user && (
-            <div className="row">
-              <span className="muted">{user.name}</span>
+            <div className="row account">
+              <UserRound size={17} /><span>{user.name}</span>
               <button
                 className="btn"
                 onClick={() =>
@@ -92,6 +92,7 @@ export default function Operations({ initialUser, initialTheme, initialBrand }) 
           <Admin ctx={{ user, epoch, run, action, form }} />
         ) : (
           <section className="panel operations-login">
+            <ShieldCheck className="login-mark" size={36} />
             <h1>管理员登录</h1>
             <Form
               fields={credentials}

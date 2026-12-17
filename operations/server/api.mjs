@@ -1,6 +1,6 @@
 import { branding } from '../../shared/branding.mjs'
 import { all, get, tx } from '../../server/db.mjs'
-import { compareAds } from '../../server/data.mjs'
+import { compareAds, siteVisits } from '../../server/data.mjs'
 import {
   OPERATIONS_SESSION,
   admin,
@@ -13,6 +13,7 @@ import { remote, report } from '../../server/analytics.mjs'
 import { apiHandler, throttle } from '../../server/http.mjs'
 import { Problem } from '../../server/net.mjs'
 import { adminChange } from './actions.mjs'
+import { metadata, uploadedLogo } from './metadata.mjs'
 
 export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
   if (req.method === 'POST' && cmd === 'login') {
@@ -27,16 +28,17 @@ export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
   admin(user)
   if (req.method === 'GET') {
     if (cmd === 'admin') {
-      const [sites, ads, creatives, users, config, banners] = await Promise.all([
+      const [sites, ads, creatives, users, config, banners, visits] = await Promise.all([
         all('site'),
         all('ad'),
         all('creative'),
         all('user'),
         get('config', 'platform'),
         all('banner'),
+        siteVisits(),
       ])
       return {
-        sites,
+        sites: sites.map(s => ({ ...s, visits: visits.get(s.id) ?? 0 })),
         applications: (await all('application')).sort((a, b) => b.added - a.added),
         ads: ads.sort(compareAds),
         banners: banners.sort((a,b) => a.rank - b.rank),
@@ -53,6 +55,15 @@ export const handler = apiHandler(async (cmd, params, user, req, res, body) => {
     if (cmd === 'report') return report(user, params)
   } else {
     if (cmd === 'logout') return tx(() => logout(req, res, OPERATIONS_SESSION))
+    if (cmd === 'admin/site-preview') {
+      throttle('preview:' + user.id, 30, 60000)
+      return metadata(body.url)
+    }
+    if (['admin/site-edit', 'admin/site-create'].includes(cmd) && body.icon !== undefined) {
+      const current = cmd === 'admin/site-edit' && await get('site', body.id)
+      if (!current || current.icon !== body.icon || !current.iconSaved)
+        body.icon = await uploadedLogo(body.icon)
+    }
     if (cmd.startsWith('admin/'))
       return tx(() => adminChange(cmd.slice(6), body, user))
   }

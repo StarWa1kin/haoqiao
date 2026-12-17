@@ -66,8 +66,12 @@ export function publicContact(config) {
     webmasterWechatQr: config.webmasterWechatQr ?? '',
   }
 }
+export async function siteVisits() {
+  const views = await sql("SELECT site, COUNT(*) AS visits FROM traffic WHERE kind = 'pv' AND path = '/sites/' || site GROUP BY site")
+  return new Map(views.map((row) => [row.site, Number(row.visits)]))
+}
 export async function state(u) {
-  const [sites, config, follows, owners, groups, ads, banners, views] =
+  const [sites, config, follows, owners, groups, ads, banners, visits] =
     await Promise.all([
       all('site'),
       get('config', 'platform'),
@@ -76,11 +80,11 @@ export async function state(u) {
       u ? get('groups', u.id) : null,
       all('ad'),
       all('banner'),
-      sql("SELECT site, COUNT(*) AS visits FROM traffic WHERE kind = 'pv' AND path = '/sites/' || site GROUP BY site"),
+      siteVisits(),
     ])
-  const visits = new Map(views.map((row) => [row.site, Number(row.visits)]))
-  const mine = follows.filter((f) => f.user === u?.id && !f.removed),
-    mineOwners = owners.filter((v) => v.user === u?.id && v.verified)
+  const existing = new Set(sites.map(s => s.id))
+  const mine = follows.filter((f) => f.user === u?.id && !f.removed && existing.has(f.site)),
+    mineOwners = owners.filter((v) => v.user === u?.id && v.verified && existing.has(v.site))
   const visibleIds = new Set([...mine, ...mineOwners].map((x) => x.site))
   return {
     user: publicUser(u),
@@ -237,6 +241,7 @@ export async function editSite(s, data, u, source) {
     name,
     category: data.category,
     description: short(data.description, 350),
+    ...(data.icon !== undefined ? { icon: data.icon, iconSaved: true } : {}),
     link: address(data.url),
     autoTitle: false,
   })

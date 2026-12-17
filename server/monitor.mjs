@@ -31,7 +31,7 @@ export async function workOne(inspect = probe) {
   const result = await inspect(job.url)
   await tx(async () => {
     const s = await get('site', job.id)
-    if (s.token !== job.token) return
+    if (!s || s.token !== job.token) return
     const c = await get('config', 'platform'),
       prior = s.status
     s.failures = result.ok || result.restricted ? 0 : (s.failures || 0) + 1
@@ -58,7 +58,7 @@ export async function workOne(inspect = probe) {
       s.name = result.title.slice(0, 80)
       s.autoTitle = false
     }
-    if (result.icon) s.icon = result.icon
+    if (result.icon && !s.iconSaved) s.icon = result.icon
     s.job = false
     s.lease = 0
     s.manual = false

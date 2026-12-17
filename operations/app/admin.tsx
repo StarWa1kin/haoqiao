@@ -1,10 +1,11 @@
 'use client'
 import { brandFields } from '../../shared/branding.mjs'
 import { defaultAdSeconds, maxAdSeconds } from '../../shared/ads.mjs'
-import { Library, Inbox, Tags, GalleryHorizontal, Activity, Megaphone, ChartColumn, Users, Settings } from 'lucide-react'
+import { ExternalLink, Library, Inbox, Tags, GalleryHorizontal, Activity, Megaphone, ChartColumn, Users, Settings } from 'lucide-react'
 import Banners from './banners'
+import SiteEditor from './site-editor'
 import { Choice } from '../../shared/controls'
-import { SlidersHorizontal, ChevronDown } from 'lucide-react'
+import { SlidersHorizontal, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Trash2, Search, Menu } from 'lucide-react'
 import { useState, useEffect } from 'react'
 import { Plus, History, Pencil, RefreshCw, Settings2 } from 'lucide-react'
 import {
@@ -115,6 +116,7 @@ const labels = {
   url: '链接',
   category: '分类',
   description: '简介',
+  icon: '站点 Logo',
   image: '素材',
   link: '目标链接',
   placement: '位置',
@@ -141,7 +143,7 @@ function Revisions({ entity, target, ctx, onClose }) {
     b = list[right],
     keys = Object.keys(b?.fields || {})
   const value = (k, v) =>
-    k === 'image' || k === 'mobile' ? (
+    k === 'image' || k === 'mobile' || k === 'icon' ? (
       !v ? (
         '—'
       ) : (
@@ -298,7 +300,10 @@ function Categories({ ctx, info, category, setCategory, showSites }) {
   return (
     <div>
       <div className="section-head">
-        <span className="muted">共 {names.length} 个分类</span>
+        <div className="category-summary">
+          <strong>共 {names.length} 个分类</strong>
+          <small className="block muted">门户按此顺序展示。首页精选展示前 3 个有公开站点的分类。</small>
+        </div>
         <button
           className="primary"
           disabled={names.length >= 40}
@@ -308,32 +313,33 @@ function Categories({ ctx, info, category, setCategory, showSites }) {
           新增分类
         </button>
       </div>
-      <p className="muted">
-        门户按此顺序展示分类。首页精选展示前 3 个有公开站点的分类。
-      </p>
+      <div className="category-columns site-labels" aria-hidden="true">
+        <span>排序</span><span>分类名称</span><span>关联站点</span><span>操作</span>
+      </div>
       {names.map((name, i) => {
         const count = info.sites.filter((s) => s.category === name).length
         return (
-          <div className="list-row" key={name}>
-            <div>
-              <strong>{name}</strong>
-              <button className="category-sites" onClick={() => showSites(name)}>
-                查看站点（{count}）
-              </button>
-            </div>
-            <div className="row">
-              <button className="btn" disabled={!i} onClick={() => move(i, -1)}>
-                上移
+          <div className="list-row category-columns" key={name}>
+            <span className="category-rank">{String(i + 1).padStart(2, '0')}</span>
+            <strong>{name}</strong>
+            <button className="category-sites" onClick={() => showSites(name)}
+              aria-label={`查看「${name}」的 ${count} 个站点`}>
+              {count} 个站点 <ChevronRight size={14} />
+            </button>
+            <div className="row category-actions">
+              <button className="btn" title="上移" aria-label={`上移${name}`} disabled={!i} onClick={() => move(i, -1)}>
+                <ArrowUp />
               </button>
               <button
                 className="btn"
                 disabled={i === names.length - 1}
+                title="下移" aria-label={`下移${name}`}
                 onClick={() => move(i, 1)}
               >
-                下移
+                <ArrowDown />
               </button>
               <button className="btn" onClick={() => edit(name)}>
-                重命名
+                <Pencil />重命名
               </button>
               <button
                 className="btn"
@@ -350,7 +356,7 @@ function Categories({ ctx, info, category, setCategory, showSites }) {
                     ctx.run(() => save(names.filter((n) => n !== name)))
                 }}
               >
-                删除
+                <Trash2 />删除
               </button>
             </div>
           </div>
@@ -361,7 +367,12 @@ function Categories({ ctx, info, category, setCategory, showSites }) {
 }
 
 export default function Admin({ ctx }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [editor, editSite] = useState<any>(undefined)
+  const [query, setQuery] = useState('')
   const [manageCategories, setManageCategories] = useState(false)
+  const [checked, setChecked] = useState(() => new Set<string>())
+  const [batchBusy, setBatchBusy] = useState(false)
   const [category, setCategory] = useState('')
   const [expanded, setExpanded] = useState({ 广告管理: true, 设置: false })
   const [tab, T] = useState('站点管理'),
@@ -382,47 +393,49 @@ export default function Admin({ ctx }) {
       ok = false
     }
   }, [ctx.epoch])
+  useEffect(() => {
+    setChecked(new Set())
+  }, [query, category, status, tab, manageCategories, info])
   if (err) return <div className="error">{err}</div>
   if (!info) return <div className="panel">读取后台数据…</div>
   const { run, action, form } = ctx,
     c = info.config
   const selectedCategory = c.categories.includes(category) ? category : ''
+  const keyword = query.trim().toLowerCase()
   const filteredSites = info.sites.filter(
     (s) => (!selectedCategory || s.category === selectedCategory) &&
-      (status === 'all' || s.visibility === status),
+      (status === 'all' || s.visibility === status) &&
+      (!keyword || [s.name, s.url].some(value => value?.toLowerCase().includes(keyword))),
   )
-  function editSite(s) {
-    form(
-      s ? '编辑站点资料' : '新增公开站点',
-      [
-        { key: 'name', label: '站点名称', required: true, initial: s?.name },
-        {
-          key: 'url',
-          label: '访问链接',
-          required: true,
-          initial: s?.link || s?.url,
-        },
-        {
-          key: 'category',
-          label: '分类',
-          type: 'select',
-          options: c.categories,
-          initial: s?.category ?? (selectedCategory || c.categories[0]),
-        },
-        {
-          key: 'description',
-          label: '站点简介',
-          type: 'textarea',
-          initial: s?.description,
-        },
-      ],
-      (v) =>
-        action(
-          s ? 'admin/site-edit' : 'admin/site-create',
-          { id: s?.id, ...v },
-          '已保存站点资料',
-        ),
-    )
+  const selected = filteredSites.filter(s => checked.has(s.id))
+  const count = selected.length
+  const allChecked = count > 0 && count === filteredSites.length
+  async function batchUpdate(change: { category: string } | { visibility: string } | 'delete') {
+    setBatchBusy(true)
+    try {
+      const ids = selected.map(s => s.id)
+      if (change === 'delete')
+        await action('admin/site-delete', { ids }, `已删除 ${count} 个站点`)
+      else
+        await action('admin/site-batch', { ids, ...change }, `已更新 ${count} 个站点`)
+      setChecked(new Set())
+    } finally {
+      setBatchBusy(false)
+    }
+  }
+  function batchDelete() {
+    const names = selected.slice(0, 5).map(s => s.name).join('、')
+    if (window.confirm(`确定删除选中的 ${count} 个站点吗？\n${names}${count > 5 ? '…' : ''}\n删除后详情页和用户关注入口将失效，此操作无法撤销。`))
+      run(() => batchUpdate('delete'))
+  }
+  function batchReview(visibility: string) {
+    const label = visibility === 'published' ? '上架' : '下架'
+    if (window.confirm(`确定${label}选中的 ${count} 个站点吗？`))
+      run(() => batchUpdate({ visibility }))
+  }
+  function selectTab(name: string) {
+    T(name)
+    setMenuOpen(false)
   }
   const placement = adTabs[tab]
   const ads = info.ads.filter((ad) => ad.placement === placement)
@@ -488,81 +501,43 @@ export default function Admin({ ctx }) {
   }
   return (
     <div className="admin-layout">
-      <nav className="admin-nav" aria-label="运营导航">
-        {Object.entries(navigation).map(([name, Icon]) =>
-          submenus[name] ? (
-            <div key={name} className="nav-group">
-              <button
-                aria-expanded={expanded[name]}
-                onClick={() => setExpanded((prev) => ({ ...prev, [name]: !prev[name] }))}
-              >
-                <Icon size={17} />{name}<ChevronDown size={15} />
-              </button>
-              {expanded[name] && submenus[name].map((child) => (
-                <button key={child} aria-current={tab === child} onClick={() => T(child)}>
-                  {child}
+      <button className="menu-toggle btn" aria-expanded={menuOpen} aria-controls="admin-nav"
+        onClick={() => setMenuOpen(!menuOpen)}>
+        <Menu />{tab}<ChevronDown />
+      </button>
+      <nav id="admin-nav" className="admin-nav" aria-label="运营导航" data-open={menuOpen}>
+        {Object.entries(navigation).map(([name, Icon]) => (
+          <div key={name}>
+            {name === '站点管理' && <div className="nav-label">内容管理</div>}
+            {name === '巡检' && <div className="nav-label">运营管理</div>}
+            {name === '用户' && <div className="nav-label">系统管理</div>}
+            {submenus[name] ? (
+              <div className="nav-group">
+                <button
+                  aria-expanded={expanded[name]}
+                  onClick={() => setExpanded((prev) => ({ ...prev, [name]: !prev[name] }))}
+                >
+                  <Icon size={17} />{name}<ChevronDown size={15} />
                 </button>
-              ))}
-            </div>
-          ) : (
-            <button key={name} aria-current={tab === name} onClick={() => T(name)}>
-              <Icon size={17} />{name}
-              {name === '收录申请' && (
-                <small>{info.applications.filter((a) => a.visibility === 'pending').length}</small>
-              )}
-            </button>
-          ),
-        )}
+                {expanded[name] && submenus[name].map((child) => (
+                  <button key={child} aria-current={tab === child} onClick={() => selectTab(child)}>
+                    {child}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <button aria-current={tab === name} onClick={() => selectTab(name)}>
+                <Icon size={17} />{name}
+                {name === '收录申请' && (
+                  <small>{info.applications.filter((a) => a.visibility === 'pending').length}</small>
+                )}
+              </button>
+            )}
+          </div>
+        ))}
       </nav>
       <div className="admin-pane" key={tab}>
-        {tab === '收录申请' && (
-          <section className="panel">
-            <h2>收录申请</h2>
-            {!info.applications.length && (
-              <p className="muted">暂无收录申请。</p>
-            )}
-            {info.applications.map((a) => (
-              <div className="list-row" key={a.id}>
-                <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                  <strong>{a.name}</strong>
-                  <small className="block muted">
-                    {a.category} · {a.url}
-                  </small>
-                  <p>{a.description}</p>
-                  <small className="muted">
-                    {info.users.find((user) => user.id === a.submitter)?.email}{' '}
-                    · {visText[a.visibility]}
-                  </small>
-                </div>
-                {a.visibility === 'pending' && (
-                  <div className="row">
-                    {['published', 'rejected'].map((visibility) => (
-                      <button
-                        key={visibility}
-                        className={
-                          visibility === 'published' ? 'primary' : 'btn'
-                        }
-                        onClick={() =>
-                          run(() =>
-                            action(
-                              'admin/application-review',
-                              { id: a.id, visibility },
-                              visibility === 'published'
-                                ? '已通过并上架'
-                                : '已驳回申请',
-                            ),
-                          )
-                        }
-                      >
-                        {visibility === 'published' ? '通过并上架' : '驳回'}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </section>
-        )}
+        {tab === '收录申请' && <Applications info={info} ctx={ctx} />}
         {tab === 'Banner 管理' && <Banners info={info} ctx={ctx} history={R} />}
         {tab === '站点管理' && (
           <section className="panel">
@@ -583,13 +558,19 @@ export default function Admin({ ctx }) {
               <Categories ctx={ctx} info={info} category={selectedCategory}
                 setCategory={setCategory} showSites={(name: string) => {
                   setCategory(name)
+                  setQuery('')
                   S('all')
                   setManageCategories(false)
                 }} />
             ) : (
               <div>
-                <div className="section-head">
-                  <div className="row">
+                <div className="section-head site-toolbar">
+                  <div className="row site-filters">
+                    <label className="site-search">
+                      <Search size={16} />
+                      <input type="search" aria-label="搜索站点" placeholder="搜索站点名称或网址"
+                        value={query} onChange={(event) => setQuery(event.target.value)} />
+                    </label>
                     <Choice
                       label="按站点分类筛选"
                       value={selectedCategory}
@@ -611,23 +592,65 @@ export default function Admin({ ctx }) {
                         label: visText[value] || '所有站点',
                       }))}
                     />
-                    <span className="muted">共 {filteredSites.length} 个站点</span>
                   </div>
+                  <span className="muted" role="status">共 {filteredSites.length} 个站点</span>
                   <button className="primary" onClick={() => editSite(null)}>
                     <Plus />
                     添加站点
                   </button>
                 </div>
-                {filteredSites.map((s) => (
-                  <div className="list-row" key={s.id}>
-                    <div>
-                      <strong>{s.name}</strong>
-                      <small className="block muted">
-                        {s.category} · {s.url} · {visText[s.visibility]}
-                      </small>
+                <div className="site-columns site-labels">
+                  <input type="checkbox" aria-label="全选当前筛选结果" checked={allChecked}
+                    ref={el => { if (el) el.indeterminate = count > 0 && !allChecked }}
+                    disabled={batchBusy || !filteredSites.length}
+                    onChange={() => setChecked(allChecked ? new Set() : new Set(filteredSites.map(s => s.id)))} />
+                  {count ? (
+                    <div className="row batch-actions">
+                      <span role="status">已选 {count} 个站点</span>
+                      <button className="btn" disabled={batchBusy} onClick={() =>
+                        form(`批量修改分类（${count} 个站点）`, [{
+                          key: 'category', label: '目标分类', type: 'select', required: true,
+                          options: c.categories, initial: selected[0].category,
+                        }], ({ category }) => batchUpdate({ category }))
+                      }>修改分类</button>
+                      {selected.every(s => s.visibility === 'offline') &&
+                        <button className="btn" disabled={batchBusy} onClick={() => batchReview('published')}>批量上架</button>}
+                      {selected.every(s => s.visibility === 'published') &&
+                        <button className="btn" disabled={batchBusy} onClick={() => batchReview('offline')}>批量下架</button>}
+                      <button className="btn batch-delete" disabled={batchBusy} onClick={batchDelete}>
+                        <Trash2 />批量删除
+                      </button>
+                      <button className="btn" disabled={batchBusy} onClick={() => setChecked(new Set())}>取消选择</button>
                     </div>
-                    <div className="row">
+                  ) : (
+                    <><span>全选</span><span>分类</span><span title="站点详情页累计浏览量（PV）">访问次数</span><span>状态</span><span>操作</span></>
+                  )}
+                </div>
+                {filteredSites.map((s) => (
+                  <div className="list-row site-columns" key={s.id} data-selected={checked.has(s.id)}>
+                    <input type="checkbox" aria-label={`选择站点 ${s.name}`} checked={checked.has(s.id)}
+                      disabled={batchBusy} onChange={() => setChecked(previous => {
+                        const next = new Set(previous)
+                        if (next.has(s.id)) next.delete(s.id)
+                        else next.add(s.id)
+                        return next
+                      })} />
+                    <div className="site-identity">
+                      <span className="site-letter" aria-hidden="true">{s.iconSaved && s.icon
+                        ? <img src={s.icon} alt="" /> : Array.from(String(s.name))[0]}</span>
+                      <div>
+                        <strong>{s.name}</strong>
+                        <small className="block muted">{s.url}</small>
+                      </div>
+                    </div>
+                    <span className="site-category">{s.category}</span>
+                    <span className="site-visits" title="站点详情页累计浏览量（PV）">
+                      <span>访问次数 </span>{s.visits?.toLocaleString('zh-CN') ?? '—'}
+                    </span>
+                    <span className={'status ' + s.visibility}><i />{visText[s.visibility]}</span>
+                    <div className="row site-actions">
                       <button className="btn" onClick={() => editSite(s)}>
+                        <Pencil />
                         编辑
                       </button>
                       <button
@@ -676,6 +699,8 @@ export default function Admin({ ctx }) {
         )}
         {tab === '巡检' && (
           <section className="panel">
+            <h2>巡检</h2>
+            {!info.sites.length && <p className="muted">暂无可巡检的站点。</p>}
             {info.sites.map((s) => (
               <div className="list-row" key={s.id}>
                 <div>
@@ -780,6 +805,7 @@ export default function Admin({ ctx }) {
         )}
         {tab === '用户' && (
           <section className="panel">
+            <h2>用户</h2>
             {info.users.map((v) => (
               <div className="list-row" key={v.id}>
                 <div>
@@ -828,7 +854,7 @@ export default function Admin({ ctx }) {
           </section>
         )}
         {settingFields[tab] && (
-          <section className="panel">
+          <section className="panel settings-panel">
             <h2>{tab}</h2>
             <Form
               fields={settingFields[tab].map((field) => ({
@@ -841,6 +867,8 @@ export default function Admin({ ctx }) {
         )}
         {tab === '统计' && <Reports info={info} />}
       </div>
+      {editor !== undefined && <SiteEditor site={editor} categories={c.categories}
+        initialCategory={selectedCategory || c.categories[0]} action={action} close={() => editSite(undefined)} />}
       {rev && <Revisions {...rev} ctx={ctx} onClose={() => R(null)} />}
     </div>
   )
@@ -865,7 +893,8 @@ function Reports({ info }) {
     load().catch((e) => E(e.message))
   }, [])
   return (
-    <div className="stack">
+    <div className="stack reports">
+      <h2>统计</h2>
       <details className="panel sx-disclosure">
         <summary>
           <SlidersHorizontal size={17} />
@@ -1035,5 +1064,73 @@ function Reports({ info }) {
         </>
       )}
     </div>
+  )
+}
+
+function Applications({ info, ctx }) {
+  const [filter, setFilter] = useState('all')
+  const applications = info.applications
+  const visible = applications.filter((a) => filter === 'all' || a.visibility === filter)
+  const emails = new Map<string, string>(info.users.map((user) => [user.id, user.email]))
+
+  function review(id: string, visibility: 'published' | 'rejected') {
+    ctx.run(() => ctx.action(
+      'admin/application-review',
+      { id, visibility },
+      visibility === 'published' ? '已通过并上架' : '已驳回申请',
+    ))
+  }
+
+  return (
+    <section className="panel applications">
+      <div className="section-head">
+        <h2>收录申请</h2>
+        <div className="tabs application-filters" role="group" aria-label="按审核状态筛选">
+          {['all', 'pending', 'published', 'rejected'].map((key) => (
+            <button key={key} aria-pressed={filter === key}
+              className={filter === key ? 'active' : ''} onClick={() => setFilter(key)}>
+              {key === 'all' ? '全部' : visText[key]}
+              <span>{key === 'all' ? applications.length : applications.filter((a) => a.visibility === key).length}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="application-grid site-labels" aria-hidden="true">
+        <span>申请站点</span><span>站点简介</span><span>申请人 / 提交时间</span><span>审核状态</span>
+      </div>
+      {!visible.length && (
+        <div className="application-empty muted">
+          <Inbox size={30} />
+          {filter === 'all' ? '暂无收录申请' : '暂无' + visText[filter] + '的申请'}
+        </div>
+      )}
+      {visible.map((a) => (
+        <article className="list-row application-grid" key={a.id}>
+          <div className="site-identity">
+            <span className="site-letter" aria-hidden="true">{Array.from(String(a.name))[0]}</span>
+            <div>
+              <div className="application-name">
+                <strong>{a.name}</strong><span>{a.category}</span>
+              </div>
+              <a href={a.url} target="_blank" rel="noopener noreferrer">
+                {a.url} <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+          <p>{a.description || '暂无简介'}</p>
+          <div className="application-author">
+            {emails.get(a.submitter) || '未知申请人'}
+            <small className="block muted">{date(a.added)}</small>
+          </div>
+          <span className={'status ' + a.visibility}><i />{visText[a.visibility]}</span>
+          {a.visibility === 'pending' && (
+            <div className="row application-actions">
+              <button className="btn" onClick={() => review(a.id, 'rejected')}>驳回</button>
+              <button className="primary" onClick={() => review(a.id, 'published')}>通过并上架</button>
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
   )
 }

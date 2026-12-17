@@ -149,6 +149,31 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       assert.equal((await root('admin')).banners.length, 3)
     },
   )
+  await t.test('batch site changes validate the entire selection', async () => {
+    const { sites, config } = await root('admin')
+    const published = sites.filter(s => s.visibility === 'published')
+    const original = published[0].category
+    const ids = published.filter(s => s.category === original).slice(0, 2).map(s => s.id)
+    assert.equal(ids.length, 2)
+    const batch = (change, status = 200) => root('admin/site-batch', { ids, ...change }, status)
+    const check = async (key, expected) => {
+      for (const id of ids) assert.equal((await get('site', id))[key], expected)
+    }
+    const category = config.categories.find(name => name !== original)
+    await batch({ category: '不存在的分类' }, 400)
+    await batch({ category, ids: [...ids, 'missing'] }, 400)
+    await batch({ category, visibility: 'offline' }, 400)
+    await check('category', original)
+    await batch({ category })
+    await check('category', category)
+    await batch({ category: original })
+    await batch({ visibility: 'offline' })
+    await check('visibility', 'offline')
+    await batch({ visibility: 'published', ids: [...ids, published.find(s => !ids.includes(s.id)).id] }, 400)
+    await check('visibility', 'offline')
+    await batch({ visibility: 'published' })
+    await check('visibility', 'published')
+  })
   await t.test(
     'category ordering, rename and deletion propagate to the portal',
     async () => {
@@ -418,6 +443,15 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       'published',
     )
     await root('admin/site-create', fields, 400)
+    const second = await root('admin/site-create', { ...fields, url: 'second-' + fields.url })
+    const ids = [created.id, second.id]
+    await a('follow', { site: created.id })
+    await root('admin/site-delete', { ids: [...ids, 'missing'] }, 400)
+    assert.ok(await get('site', created.id))
+    await root('admin/site-delete', { ids })
+    assert.ok(!(await root('admin')).sites.some(s => ids.includes(s.id)))
+    assert.ok(!(await a('state')).follows.some(f => ids.includes(f.site)))
+    await guest('site?id=' + created.id, undefined, 404)
   })
   await t.test('version chronology and owner-only notes', async () => {
     await b('release', { site: id, type: 'release' }, 403)
@@ -470,6 +504,9 @@ test('directory, workspace, publishing, permissions and reporting', async (t) =>
       const sites = (await guest('state')).sites
       assert.equal(sites.find((s) => s.id === id).visits, 1)
       assert.equal(sites.find((s) => s.id === 'figma').visits, 0)
+      const managed = (await root('admin')).sites
+      assert.equal(managed.find(s => s.id === id).visits, 1)
+      assert.equal(managed.find(s => s.id === 'figma').visits, 0)
       assert.ok(report.rows[0].ip)
       const img =
         'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jKXkAAAAASUVORK5CYII='

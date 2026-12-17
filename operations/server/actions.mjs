@@ -217,6 +217,37 @@ export async function adminChange(cmd, b, u) {
     return
   }
   if (cmd === 'site-create') return publishSite(b, u)
+  if (cmd === 'site-batch' || cmd === 'site-delete') {
+    const { ids, category, visibility } = b
+    if (!Array.isArray(ids) || !ids.length || ids.some(id => typeof id !== 'string' || !id)
+      || new Set(ids).size !== ids.length) fail('请选择有效站点')
+    const selected = new Set(ids)
+    const sites = (await all('site')).filter(site => selected.has(site.id))
+    if (sites.length !== ids.length) fail('站点不存在，请刷新后重试')
+    if (cmd === 'site-delete') {
+      const linked = (await all('banner')).find(banner => banner.kind === 'site' && selected.has(banner.target))
+      if (linked) fail('请先修改关联站点的 Banner 跳转目标')
+      for (const site of sites) await del('site', site.id)
+      return
+    }
+    if (category !== undefined) {
+      const config = await get('config', 'platform')
+      if (visibility !== undefined || !config.categories.includes(category)) fail('请选择已有分类')
+    } else if (!['published', 'offline'].includes(visibility)) fail()
+    if (visibility && sites.some(site =>
+      site.visibility !== (visibility === 'published' ? 'offline' : 'published')
+    )) fail('站点状态已变化，请刷新后重试')
+    for (const site of sites) {
+      if (category !== undefined) {
+        if (site.category === category) continue
+        site.category = category
+      } else site.visibility = visibility
+      await put('site', site.id, site)
+      if (category !== undefined)
+        await addRevision('site', site.id, { ...siteFields(site), url: site.link || site.url }, u)
+    }
+    return
+  }
   if (cmd === 'application-review') {
     const application = await get('application', b.id)
     if (application?.visibility !== 'pending') fail('申请不存在或已处理')

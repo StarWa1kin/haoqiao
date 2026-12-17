@@ -14,6 +14,27 @@ import {
   Check,
 } from 'lucide-react'
 import { api, domain, date, Logo, Status, localTime, visText } from './ui'
+
+function Description({ text }: { text: string }) {
+  const chars = typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter().segment(text), part => part.segment)
+    : Array.from(text)
+  const groups: string[] = []
+  for (let i = 0; i < chars.length;) {
+    // Alternate pairs and triples without leaving a single character at the end.
+    const remaining = chars.length - i
+    const size = remaining <= 3 ? remaining : remaining === 4 ? 2 : 2 + groups.length % 2
+    groups.push(chars.slice(i, i + size).join(''))
+    i += size
+  }
+  const interval = Math.min(75, 1400 / groups.length)
+  return groups.map((group, index) => (
+    <span key={index} style={{ animationDelay: `${index * interval}ms` }}>
+      {group}
+    </span>
+  ))
+}
+
 export default function Detail({ id, ctx, compact = false }) {
   const reduced = useReducedMotion()
   const { data, epoch, form, action, refresh, run, notify, guard } = ctx
@@ -164,7 +185,9 @@ export default function Detail({ id, ctx, compact = false }) {
           <span className="category-tag">{s.category}</span>
         </div>
         <p className="detail-description">
-          {s.description || '尚未填写介绍。'}
+          {s.description && !reduced
+            ? <Description key={id} text={s.description} />
+            : s.description || '尚未填写介绍。'}
         </p>
         <div className="row">
           <a

@@ -120,6 +120,7 @@ export function siteFields(s) {
     url: s.url,
     category: s.category,
     description: s.description,
+    icon: s.iconSaved ? s.icon : '',
   }
 }
 export async function sql(query, params = []) {

@@ -212,6 +212,25 @@ html[data-mode='dark'] .category-tag {
   color: var(--muted);
   margin: 15px 0;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .detail-description > span {
+    position: relative;
+    animation: description-pop 320ms ease-out backwards;
+  }
+}
+@keyframes description-pop {
+  from {
+    opacity: 0;
+    top: 0.55em;
+  }
+  60% {
+    opacity: 1;
+    top: -0.12em;
+  }
+  to {
+    top: 0;
+  }
+}
 .metrics-inline,
 .event-grid,
 .theme-grid {
